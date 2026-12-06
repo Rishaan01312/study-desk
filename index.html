@@ -4,10 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f7f7f3" />
-    <meta
-      name="description"
-      content="Choose a topic and make a set of questions to practise."
-    />
+    <meta name="description" content="Choose a topic and make a set of questions to practise." />
     <title>Study Desk</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
@@ -40,20 +37,24 @@
               <div class="field-group">
                 <label for="topic-input">Topic</label>
                 <div class="input-wrap">
-                  <input
-                    id="topic-input"
-                    name="topic"
-                    type="text"
-                    placeholder="e.g. fractions, cell biology, or the solar system"
-                    maxlength="80"
-                    required
-                  />
+                  <input id="topic-input"
+                         name="topic"
+                         type="text"
+                         placeholder="e.g. fractions, cell biology, or the solar system"
+                         maxlength="80"
+                         required />
                 </div>
                 <div class="topic-suggestions" aria-label="Topic suggestions">
                   <button type="button" class="topic-chip" data-topic="Algebra">Algebra</button>
-                  <button type="button" class="topic-chip" data-topic="Cell biology">Cell biology</button>
-                  <button type="button" class="topic-chip" data-topic="World War II">World War II</button>
-                  <button type="button" class="topic-chip" data-topic="Creative writing">Creative writing</button>
+                  <button type="button"
+                          class="topic-chip"
+                          data-topic="Cell biology">Cell biology</button>
+                  <button type="button"
+                          class="topic-chip"
+                          data-topic="World War II">World War II</button>
+                  <button type="button"
+                          class="topic-chip"
+                          data-topic="Creative writing">Creative writing</button>
                 </div>
               </div>
 
@@ -70,7 +71,9 @@
                       <option value="Year 12">Year 12</option>
                       <option value="Year 13">Year 13</option>
                     </select>
-                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="m4 6 4 4 4-4" />
+                    </svg>
                   </div>
                 </div>
                 <div class="field-group">
@@ -81,7 +84,9 @@
                       <option value="Steady" selected>Steady: just right</option>
                       <option value="Stretch">Stretch: challenge me</option>
                     </select>
-                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="m4 6 4 4 4-4" />
+                    </svg>
                   </div>
                 </div>
               </div>
@@ -117,7 +122,9 @@
                       <option value="12">12 questions · deep focus</option>
                       <option value="15">15 questions · full session</option>
                     </select>
-                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="m4 6 4 4 4-4" />
+                    </svg>
                   </div>
                 </div>
                 <button class="generate-button" type="submit">
@@ -140,12 +147,17 @@
               <button class="save-button" id="save-button" type="button">
                 <span>Save set</span>
               </button>
-              <button class="close-session" id="close-session" type="button" aria-label="Close study set">×</button>
+              <button class="close-session"
+                      id="close-session"
+                      type="button"
+                      aria-label="Close study set">×</button>
             </div>
           </div>
           <div class="session-progress">
             <div class="progress-label"><span id="progress-text">Question 1 of 8</span><span id="progress-percent">0% complete</span></div>
-            <div class="progress-track"><span id="progress-fill"></span></div>
+            <div class="progress-track">
+              <span id="progress-fill"></span>
+            </div>
           </div>
           <div class="question-card" id="question-card"></div>
           <div class="session-footer">
@@ -158,6 +170,7 @@
     </div>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="config.js"></script>
     <script src="app.js"></script>
   </body>
 </html>
