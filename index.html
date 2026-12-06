@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f7f7f3" />
+    <meta
+      name="description"
+      content="Choose a topic and make a set of questions to practise."
+    />
+    <title>Study Desk</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="site-header">
+        <a class="brand" href="#create-session"><span class="brand-mark">SD</span>Study Desk</a>
+        <button class="saved-nav" id="saved-nav" type="button">
+          Saved sets <span class="saved-count" id="saved-count">0</span>
+        </button>
+      </header>
+
+      <main class="main-content" id="create-session">
+        <section class="welcome">
+          <div>
+            <h1>Make a practice set</h1>
+            <p class="welcome-copy">Choose what you’re studying, then pick the questions you want to practise.</p>
+          </div>
+        </section>
+
+        <div class="workspace-grid">
+          <section class="setup-card" aria-labelledby="setup-title">
+            <div class="card-heading">
+              <div>
+                <h2 id="setup-title">Study details</h2>
+              </div>
+            </div>
+
+            <form id="study-form">
+              <div class="field-group">
+                <label for="topic-input">Topic</label>
+                <div class="input-wrap">
+                  <input
+                    id="topic-input"
+                    name="topic"
+                    type="text"
+                    placeholder="e.g. fractions, cell biology, or the solar system"
+                    maxlength="80"
+                    required
+                  />
+                </div>
+                <div class="topic-suggestions" aria-label="Topic suggestions">
+                  <button type="button" class="topic-chip" data-topic="Algebra">Algebra</button>
+                  <button type="button" class="topic-chip" data-topic="Cell biology">Cell biology</button>
+                  <button type="button" class="topic-chip" data-topic="World War II">World War II</button>
+                  <button type="button" class="topic-chip" data-topic="Creative writing">Creative writing</button>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="field-group">
+                  <label for="year-level">Year level</label>
+                  <div class="select-wrap">
+                    <select id="year-level" name="yearLevel">
+                      <option value="Year 7">Year 7</option>
+                      <option value="Year 8">Year 8</option>
+                      <option value="Year 9" selected>Year 9</option>
+                      <option value="Year 10">Year 10</option>
+                      <option value="Year 11">Year 11</option>
+                      <option value="Year 12">Year 12</option>
+                      <option value="Year 13">Year 13</option>
+                    </select>
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
+                  </div>
+                </div>
+                <div class="field-group">
+                  <label for="difficulty">Difficulty</label>
+                  <div class="select-wrap">
+                    <select id="difficulty" name="difficulty">
+                      <option value="Gentle">Gentle: ease me in</option>
+                      <option value="Steady" selected>Steady: just right</option>
+                      <option value="Stretch">Stretch: challenge me</option>
+                    </select>
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
+                  </div>
+                </div>
+              </div>
+
+              <fieldset class="field-group question-types">
+                <legend>Question types</legend>
+                <div class="type-options">
+                  <label class="type-option">
+                    <input type="checkbox" name="questionType" value="Multiple choice" checked />
+                    <span class="custom-check" aria-hidden="true"></span>
+                    <span>Multiple choice</span>
+                  </label>
+                  <label class="type-option">
+                    <input type="checkbox" name="questionType" value="Short answer" checked />
+                    <span class="custom-check" aria-hidden="true"></span>
+                    <span>Short answer</span>
+                  </label>
+                  <label class="type-option">
+                    <input type="checkbox" name="questionType" value="True or false" />
+                    <span class="custom-check" aria-hidden="true"></span>
+                    <span>True or false</span>
+                  </label>
+                </div>
+              </fieldset>
+
+              <div class="form-row count-row">
+                <div class="field-group">
+                  <label for="question-count">Number of questions</label>
+                  <div class="select-wrap count-select">
+                    <select id="question-count" name="questionCount">
+                      <option value="5">5 questions · quick warm-up</option>
+                      <option value="8" selected>8 questions · nice and steady</option>
+                      <option value="12">12 questions · deep focus</option>
+                      <option value="15">15 questions · full session</option>
+                    </select>
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
+                  </div>
+                </div>
+                <button class="generate-button" type="submit">
+                  <span>Make questions</span>
+                </button>
+              </div>
+            </form>
+            <p class="form-error" id="form-error" role="alert"></p>
+          </section>
+
+        </div>
+
+        <section class="session-panel hidden" id="session-panel" aria-live="polite">
+          <div class="session-header">
+            <div>
+              <h2 id="session-title">A little practice</h2>
+              <p class="session-subtitle" id="session-subtitle"></p>
+            </div>
+            <div class="session-actions">
+              <button class="save-button" id="save-button" type="button">
+                <span>Save set</span>
+              </button>
+              <button class="close-session" id="close-session" type="button" aria-label="Close study set">×</button>
+            </div>
+          </div>
+          <div class="session-progress">
+            <div class="progress-label"><span id="progress-text">Question 1 of 8</span><span id="progress-percent">0% complete</span></div>
+            <div class="progress-track"><span id="progress-fill"></span></div>
+          </div>
+          <div class="question-card" id="question-card"></div>
+          <div class="session-footer">
+            <span class="gentle-note">Answer each question before moving on.</span>
+            <button class="next-button" id="next-question" type="button">Next question</button>
+          </div>
+        </section>
+
+      </main>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="app.js"></script>
+  </body>
+</html>
