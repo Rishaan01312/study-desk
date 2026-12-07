@@ -117,7 +117,7 @@ function validateQuestions(questions, selectedTypes, count) {
 
 async function requestQuestions(requestData) {
   if (!QUESTION_API_URL) {
-    throw new Error("Question generation is not connected yet. Follow the setup steps in README.md.");
+    throw new Error("Question generation is not set up yet. Please contact the site owner.");
   }
 
   const controller = new AbortController();
