@@ -1,175 +1,228 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-NZ">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f7f7f3" />
-    <meta name="description" content="Choose a topic and make a set of questions to practise." />
+    <meta name="theme-color" content="#fffaf4" />
+    <meta name="description" content="Make study sets, keep track of your progress, and build a study streak." />
     <title>Study Desk</title>
     <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <div class="app-shell">
-      <header class="site-header">
-        <a class="brand" href="#create-session"><span class="brand-mark">SD</span>Study Desk</a>
-        <button class="saved-nav" id="saved-nav" type="button">
-          Saved sets <span class="saved-count" id="saved-count">0</span>
+      <aside class="sidebar">
+        <button class="brand" type="button" data-page="home">
+          <img class="brand-mark" src="assets/icon.svg" alt="" /><span>Study Desk</span>
         </button>
-      </header>
+        <p class="sidebar-label">Study</p>
+        <nav class="sidebar-nav" aria-label="Main navigation">
+          <button class="nav-link active" type="button" data-page="home"><span class="nav-icon">⌂</span>Home</button>
+          <button class="nav-link" type="button" data-page="create"><span class="nav-icon">＋</span>Make a set</button>
+          <button class="nav-link" type="button" data-page="sets"><span class="nav-icon">▤</span>My sets <span class="nav-count" id="saved-count">0</span></button>
+          <button class="nav-link" type="button" data-page="progress"><span class="nav-icon">▦</span>Progress</button>
+        </nav>
+        <div class="sidebar-streak">
+          <strong id="sidebar-streak">0 day streak</strong>
+        </div>
+        <button class="settings-link" id="open-update-log" type="button"><span class="nav-icon">✦</span>Update log</button>
+        <button class="settings-link" id="open-settings" type="button"><span class="nav-icon">⚙</span>Settings</button>
+      </aside>
 
-      <main class="main-content" id="create-session">
-        <section class="welcome">
-          <div>
-            <h1>Make a practice set</h1>
-            <p class="welcome-copy">Choose what you’re studying, then pick the questions you want to practise.</p>
-          </div>
-        </section>
+      <div class="main-wrap">
+        <header class="topbar">
+          <div class="mobile-brand"><img class="brand-mark" src="assets/icon.svg" alt="" />Study Desk</div>
+          <p class="today-label" id="today-label"></p>
+          <button class="top-streak" type="button" data-page="progress" aria-label="View study streak">
+            <strong id="top-streak">0-day</strong><small id="top-streak-label">streak</small>
+          </button>
+          <button class="settings-mobile" id="open-settings-mobile" type="button" aria-label="Open settings">⚙</button>
+        </header>
 
-        <div class="workspace-grid">
-          <section class="setup-card" aria-labelledby="setup-title">
-            <div class="card-heading">
+        <main class="main-content">
+          <section class="page active" id="home-page" aria-labelledby="home-title">
+            <div class="welcome-banner">
               <div>
-                <h2 id="setup-title">Study details</h2>
+                <p class="eyebrow">Study Desk</p>
+                <h1 id="home-title">Study sets, <span>all in one place.</span></h1>
+                <p class="welcome-copy">Create practice questions, save useful sets, and track your study days.</p>
+                <button class="primary-button" type="button" data-page="create">Create a set <span>→</span></button>
               </div>
             </div>
 
-            <form id="study-form">
-              <div class="field-group">
-                <label for="topic-input">Topic</label>
-                <div class="input-wrap">
-                  <input id="topic-input"
-                         name="topic"
-                         type="text"
-                         placeholder="e.g. fractions, cell biology, or the solar system"
-                         maxlength="80"
-                         required />
-                </div>
-                <div class="topic-suggestions" aria-label="Topic suggestions">
-                  <button type="button" class="topic-chip" data-topic="Algebra">Algebra</button>
-                  <button type="button"
-                          class="topic-chip"
-                          data-topic="Cell biology">Cell biology</button>
-                  <button type="button"
-                          class="topic-chip"
-                          data-topic="World War II">World War II</button>
-                  <button type="button"
-                          class="topic-chip"
-                          data-topic="Creative writing">Creative writing</button>
-                </div>
-              </div>
+            <div class="stat-grid" aria-label="Your study stats">
+              <article class="stat-card stat-peach"><div><strong id="home-streak">0-day</strong><span>study streak</span></div></article>
+              <article class="stat-card stat-lilac"><div><strong id="today-questions">0</strong><span>questions today</span></div><small id="home-next-tier">4 more questions for the Aqua badge</small></article>
+              <article class="stat-card stat-mint"><div><strong id="home-sets">0</strong><span>sets completed</span></div></article>
+            </div>
 
-              <div class="form-row">
-                <div class="field-group">
-                  <label for="year-level">Year level</label>
-                  <div class="select-wrap">
-                    <select id="year-level" name="yearLevel">
-                      <option value="Year 7">Year 7</option>
-                      <option value="Year 8">Year 8</option>
-                      <option value="Year 9" selected>Year 9</option>
-                      <option value="Year 10">Year 10</option>
-                      <option value="Year 11">Year 11</option>
-                      <option value="Year 12">Year 12</option>
-                      <option value="Year 13">Year 13</option>
-                    </select>
-                    <svg viewBox="0 0 16 16" aria-hidden="true">
-                      <path d="m4 6 4 4 4-4" />
-                    </svg>
-                  </div>
-                </div>
-                <div class="field-group">
-                  <label for="difficulty">Difficulty</label>
-                  <div class="select-wrap">
-                    <select id="difficulty" name="difficulty">
-                      <option value="Gentle">Gentle: ease me in</option>
-                      <option value="Steady" selected>Steady: just right</option>
-                      <option value="Stretch">Stretch: challenge me</option>
-                    </select>
-                    <svg viewBox="0 0 16 16" aria-hidden="true">
-                      <path d="m4 6 4 4 4-4" />
-                    </svg>
-                  </div>
-                </div>
-              </div>
-
-              <fieldset class="field-group question-types">
-                <legend>Question types</legend>
-                <div class="type-options">
-                  <label class="type-option">
-                    <input type="checkbox" name="questionType" value="Multiple choice" checked />
-                    <span class="custom-check" aria-hidden="true"></span>
-                    <span>Multiple choice</span>
-                  </label>
-                  <label class="type-option">
-                    <input type="checkbox" name="questionType" value="Short answer" checked />
-                    <span class="custom-check" aria-hidden="true"></span>
-                    <span>Short answer</span>
-                  </label>
-                  <label class="type-option">
-                    <input type="checkbox" name="questionType" value="True or false" />
-                    <span class="custom-check" aria-hidden="true"></span>
-                    <span>True or false</span>
-                  </label>
-                </div>
-              </fieldset>
-
-              <div class="form-row count-row">
-                <div class="field-group">
-                  <label for="question-count">Number of questions</label>
-                  <div class="select-wrap count-select">
-                    <select id="question-count" name="questionCount">
-                      <option value="5">5 questions · quick warm-up</option>
-                      <option value="8" selected>8 questions · nice and steady</option>
-                      <option value="12">12 questions · deep focus</option>
-                      <option value="15">15 questions · full session</option>
-                    </select>
-                    <svg viewBox="0 0 16 16" aria-hidden="true">
-                      <path d="m4 6 4 4 4-4" />
-                    </svg>
-                  </div>
-                </div>
-                <button class="generate-button" type="submit">
-                  <span>Make questions</span>
-                </button>
-              </div>
-            </form>
-            <p class="form-error" id="form-error" role="alert"></p>
+            <div class="home-columns">
+              <section class="panel home-progress-panel">
+                <div class="section-heading"><div><h2>This week</h2></div><button class="text-button" type="button" data-page="progress">See calendar →</button></div>
+                <div class="week-strip" id="week-strip" aria-label="Study activity this week"></div>
+              </section>
+              <section class="panel recent-panel">
+                <div class="section-heading"><div><h2>Recent sets</h2></div><button class="text-button" type="button" data-page="sets">See all →</button></div>
+                <div id="home-recent" class="recent-list"></div>
+              </section>
+            </div>
           </section>
 
-        </div>
+          <section class="page" id="create-page" aria-labelledby="create-title">
+            <div class="page-heading"><p class="eyebrow">Create</p><h1 id="create-title">Create a study set</h1><p>Choose a topic and the question styles you want to practise.</p></div>
+            <section class="panel setup-card" aria-labelledby="setup-title">
+              <div class="section-heading"><div><h2 id="setup-title">Study details</h2></div></div>
+              <form id="study-form">
+                <div class="field-group">
+                  <label for="topic-input">Topic</label>
+                  <input id="topic-input" name="topic" type="text" placeholder="Enter a topic. be specific." maxlength="80" required />
+                </div>
+                <div class="form-row">
+                  <div class="field-group">
+                    <label for="year-level">Year level</label>
+                    <select id="year-level" name="yearLevel">
+                      <option value="Year 7">Year 7</option><option value="Year 8">Year 8</option><option value="Year 9">Year 9</option>
+                      <option value="Year 10">Year 10</option><option value="Year 11">Year 11</option><option value="Year 12">Year 12</option><option value="Year 13">Year 13</option>
+                    </select>
+                  </div>
+                  <div class="field-group">
+                    <label for="difficulty">Difficulty</label>
+                    <select id="difficulty" name="difficulty">
+                      <option value="Gentle">Gentle: ease me in</option><option value="Steady">Steady: just right</option><option value="Stretch">Stretch: challenge me</option>
+                    </select>
+                  </div>
+                </div>
+                <fieldset class="field-group question-types">
+                  <legend>Question styles</legend>
+                  <div class="type-options">
+                    <label class="type-option"><input type="checkbox" name="questionType" value="Multiple choice" checked /><span>Multiple choice</span></label>
+                    <label class="type-option"><input type="checkbox" name="questionType" value="Short answer" checked /><span>Short answer</span></label>
+                    <label class="type-option"><input type="checkbox" name="questionType" value="True or false" /><span>True or false</span></label>
+                    <label class="type-option"><input type="checkbox" name="questionType" value="Fill in the blank" /><span>Fill in the blank</span></label>
+                    <label class="type-option"><input type="checkbox" name="questionType" value="Flashcard" /><span>Flashcards</span></label>
+                  </div>
+                  <small class="field-hint">Only multiple choice and true or false questions count towards your score.</small>
+                </fieldset>
+                <div class="form-row form-bottom">
+                  <div class="field-group">
+                    <label for="question-count">Number of questions</label>
+                    <select id="question-count" name="questionCount">
+                      <option value="5">5: quick warm-up</option><option value="8" selected>8: nice and steady</option><option value="12">12: deep focus</option><option value="15">15: full session</option>
+                    </select>
+                  </div>
+                  <button class="primary-button generate-button" type="submit"><span>Make questions</span><span>→</span></button>
+                </div>
+              </form>
+              <p class="form-error" id="form-error" role="alert"></p>
+            </section>
 
-        <section class="session-panel hidden" id="session-panel" aria-live="polite">
-          <div class="session-header">
-            <div>
-              <h2 id="session-title">A little practice</h2>
-              <p class="session-subtitle" id="session-subtitle"></p>
-            </div>
-            <div class="session-actions">
-              <button class="save-button" id="save-button" type="button">
-                <span>Save set</span>
-              </button>
-              <button class="close-session"
-                      id="close-session"
-                      type="button"
-                      aria-label="Close study set">×</button>
-            </div>
-          </div>
-          <div class="session-progress">
-            <div class="progress-label"><span id="progress-text">Question 1 of 8</span><span id="progress-percent">0% complete</span></div>
-            <div class="progress-track">
-              <span id="progress-fill"></span>
-            </div>
-          </div>
-          <div class="question-card" id="question-card"></div>
-          <div class="session-footer">
-            <span class="gentle-note">Answer each question before moving on.</span>
-            <button class="next-button" id="next-question" type="button">Next question</button>
-          </div>
-        </section>
+            <section class="session-panel hidden" id="session-panel" aria-live="polite">
+              <div class="session-header">
+                <div><p class="eyebrow">Question set</p><h2 id="session-title">Study set</h2><p class="session-subtitle" id="session-subtitle"></p></div>
+                <div class="session-actions">
+                  <button class="secondary-button" id="save-button" type="button">♡ Save set</button>
+                  <button class="secondary-button" id="print-button" type="button">Print</button>
+                  <button class="icon-button" id="close-session" type="button" aria-label="Back to home">×</button>
+                </div>
+              </div>
+              <div class="session-progress">
+                <div class="progress-label"><span id="progress-text">Question 1 of 8</span><span id="progress-percent">0% done</span></div>
+                <div class="progress-track"><span id="progress-fill"></span></div>
+              </div>
+              <div class="question-card" id="question-card"></div>
+              <div class="session-footer"><span class="gentle-note">Take your time.</span><button class="primary-button next-button" id="next-question" type="button">Next question <span>→</span></button></div>
+            </section>
+          </section>
 
-      </main>
+          <section class="page" id="results-page" aria-labelledby="results-title">
+            <div class="results-hero"><p class="eyebrow">Results</p><h1 id="results-title">Set complete</h1><p id="results-subtitle"></p></div>
+            <div class="results-stats">
+              <article class="result-stat result-correct"><div><strong id="result-score">—</strong><small>choice questions correct</small></div></article>
+              <article class="result-stat result-answered"><div><strong id="result-answered">0</strong><small>questions answered</small></div></article>
+              <article class="result-stat result-streak"><div><strong id="result-streak">0 days</strong><small>current streak</small></div></article>
+            </div>
+            <section class="panel result-review"><div class="section-heading"><div><h2>Questions to revisit</h2></div></div><div id="result-mistakes"></div></section>
+            <div class="result-actions"><button class="primary-button" id="result-remix" type="button">Make another set <span>→</span></button><button class="secondary-button" type="button" data-page="home">Back to home</button></div>
+          </section>
+
+          <section class="page" id="sets-page" aria-labelledby="sets-title">
+            <div class="page-heading"><p class="eyebrow">Library</p><h1 id="sets-title">My sets</h1><p>Your saved study sets.</p></div>
+            <div class="set-list" id="set-list"></div>
+          </section>
+
+          <section class="page" id="progress-page" aria-labelledby="progress-title">
+            <div class="page-heading"><p class="eyebrow">Activity</p><h1 id="progress-title">Your progress</h1><p>Questions answered and study days.</p></div>
+            <div class="progress-summary">
+              <article class="summary-card summary-streak"><small>Current streak</small><strong id="current-streak">0 days</strong></article>
+              <article class="summary-card summary-best"><small>Longest streak</small><strong id="longest-streak">0 days</strong></article>
+              <article class="summary-card summary-total"><small>Questions answered</small><strong id="total-questions">0</strong></article>
+            </div>
+            <section class="panel badge-progress-panel" aria-labelledby="badge-progress-title">
+              <div class="badge-progress-heading">
+                <div>
+                  <p class="eyebrow">Today's activity</p>
+                  <h2 id="badge-progress-title">Daily badge progress</h2>
+                  <p class="badge-progress-label" id="today-next-tier">4 more questions for the Aqua badge</p>
+                </div>
+                <span class="badge-gem badge-level-1" id="next-badge-mark" aria-hidden="true"></span>
+              </div>
+              <div class="badge-progress-track" id="today-badge-progress" role="progressbar" aria-labelledby="badge-progress-title" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0" aria-valuetext="0 of 4 questions towards the Aqua badge" data-level="1">
+                <span id="today-badge-fill"></span>
+              </div>
+              <p class="badge-progress-count" id="today-badge-count">0 of 4 questions towards the Aqua badge</p>
+            </section>
+            <section class="panel calendar-panel">
+              <div class="section-heading calendar-heading"><div><h2 id="calendar-month">Month year</h2></div><div class="calendar-controls"><button class="icon-button" id="previous-month" type="button" aria-label="Previous month">‹</button><button class="icon-button" id="next-month" type="button" aria-label="Next month">›</button></div></div>
+              <div class="calendar-grid calendar-weekdays" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+              <div class="calendar-grid" id="calendar-days" role="grid" aria-label="Study activity calendar"></div>
+              <div class="calendar-legend" id="calendar-legend"></div>
+            </section>
+            <section class="panel history-panel"><div class="section-heading"><div><h2>Recent study sessions</h2></div></div><div id="history-list"></div></section>
+          </section>
+        </main>
+      </div>
     </div>
 
+    <nav class="mobile-nav" aria-label="Main navigation">
+      <button class="nav-link active" type="button" data-page="home"><span class="nav-icon">⌂</span><span>Home</span></button>
+      <button class="nav-link" type="button" data-page="create"><span class="nav-icon">＋</span><span>Make</span></button>
+      <button class="nav-link" type="button" data-page="sets"><span class="nav-icon">▤</span><span>Sets</span></button>
+      <button class="nav-link" type="button" data-page="progress"><span class="nav-icon">▦</span><span>Progress</span></button>
+    </nav>
+
+    <dialog class="settings-dialog" id="settings-dialog">
+      <form method="dialog" class="dialog-close-row"><button class="icon-button" aria-label="Close settings">×</button></form>
+      <p class="eyebrow">Preferences</p><h2>Your settings</h2><p class="dialog-copy">Set your defaults and manage saved study data.</p>
+      <label class="field-group" for="default-year">Default year level
+        <select id="default-year"><option>Year 7</option><option>Year 8</option><option>Year 9</option><option>Year 10</option><option>Year 11</option><option>Year 12</option><option>Year 13</option></select>
+      </label>
+      <label class="field-group" for="default-difficulty">Default difficulty
+        <select id="default-difficulty"><option value="Gentle">Gentle</option><option value="Steady">Steady</option><option value="Stretch">Stretch</option></select>
+      </label>
+      <p class="local-note">Your sets and streak are saved on this device only.</p>
+      <button class="danger-button" id="clear-data" type="button">Clear my study data</button>
+      <form method="dialog"><button class="primary-button dialog-done">Done</button></form>
+    </dialog>
+    <dialog class="settings-dialog update-log-dialog" id="update-log-dialog">
+      <form method="dialog" class="dialog-close-row"><button class="icon-button" aria-label="Close update log">×</button></form>
+      <p class="eyebrow">Study Desk updates</p>
+      <h2>What’s new</h2>
+      <p class="dialog-copy">A quick look at the latest additions to your study desk.</p>
+      <ul class="update-log-list">
+        <li><strong>More ways to practise</strong><span>Create multiple-choice, true-or-false, short-answer, fill-in-the-blank and flashcard sets.</span></li>
+        <li><strong>Save and revisit your work</strong><span>Keep study sets, review completed sessions and see which questions to revisit.</span></li>
+        <li><strong>Track your study streak</strong><span>Follow daily activity in the calendar and earn gemstone badges at question milestones.</span></li>
+        <li><strong>Make it your own</strong><span>Set your default year level and difficulty, and print study sets for offline practice.</span></li>
+        <li><strong>A refreshed Study Desk</strong><span>Updated page navigation, pastel styling and icons.</span></li>
+      </ul>
+      <form method="dialog"><button class="primary-button dialog-done">Done</button></form>
+    </dialog>
+    <dialog class="confirm-dialog" id="confirm-dialog"><p class="eyebrow">Confirm</p><h2>Clear all study data?</h2><p>This removes saved sets, results, and streak history from this device. This can’t be undone.</p><div class="dialog-actions"><button class="secondary-button" id="cancel-clear" type="button">Keep my data</button><button class="danger-button" id="confirm-clear" type="button">Clear data</button></div></dialog>
+    <dialog class="print-dialog" id="print-dialog">
+      <div class="print-preview-actions"><h2>Print your study set</h2><button class="icon-button" id="close-print" type="button" aria-label="Close print preview">×</button></div>
+      <div class="print-content" id="print-content"></div>
+      <div class="print-actions"><button class="secondary-button" id="cancel-print" type="button">Close</button><button class="primary-button" id="start-print" type="button">Print set</button></div>
+    </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="assets/config.js"></script>
     <script src="app.js"></script>
