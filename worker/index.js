@@ -5,6 +5,7 @@ const questionTypes = [
   "Fill in the blank",
   "Flashcard",
 ];
+const choiceTypes = ["Multiple choice", "True or false"];
 const yearLevels = ["Year 7", "Year 8", "Year 9", "Year 10", "Year 11", "Year 12", "Year 13"];
 const difficulties = ["Gentle", "Steady", "Stretch"];
 const questionCounts = [5, 8, 12, 15];
@@ -24,8 +25,10 @@ function createQuestionSchema(count) {
             options: { type: "array", items: { type: "string" } },
             correctIndex: { type: "integer" },
             answer: { type: "string" },
+            hint: { type: "string" },
+            acceptedAnswers: { type: "array", items: { type: "string" } },
           },
-          required: ["type", "prompt", "options", "correctIndex", "answer"],
+          required: ["type", "prompt", "options", "correctIndex", "answer", "hint", "acceptedAnswers"],
         },
       },
     },
@@ -90,6 +93,19 @@ function validateInput(data) {
   return null;
 }
 
+function getChoiceAnswerIndex(options, answer) {
+  if (!Array.isArray(options) || typeof answer !== "string") return -1;
+  const normalise = (value) => typeof value === "string"
+    ? value.normalize("NFKC").trim().replace(/[.!?]+$/, "").toLowerCase()
+    : "";
+  const answerText = normalise(answer);
+  const matchingIndexes = options.reduce((matches, option, index) => {
+    if (normalise(option) === answerText) matches.push(index);
+    return matches;
+  }, []);
+  return matchingIndexes.length === 1 ? matchingIndexes[0] : -1;
+}
+
 function validateQuestions(questions, requestedTypes, count) {
   if (!Array.isArray(questions)) {
     return "The model did not return a question list.";
@@ -114,6 +130,14 @@ function validateQuestions(questions, requestedTypes, count) {
       question.answer.length > 1200
     ) {
       return "A question did not include a valid answer.";
+    }
+    if (
+      typeof question.hint !== "string" ||
+      question.hint.length > 400 ||
+      (question.type !== "Multiple choice" && !question.hint.trim()) ||
+      !Array.isArray(question.acceptedAnswers)
+    ) {
+      return "A question did not include a valid hint or accepted answers.";
     }
     if (!Array.isArray(question.options) || !Number.isInteger(question.correctIndex)) {
       return "A question had invalid answer options.";
@@ -142,6 +166,28 @@ function validateQuestions(questions, requestedTypes, count) {
       }
     } else if (question.options.length !== 0 || question.correctIndex !== 0) {
       return "A non-choice question had invalid options.";
+    }
+
+    if (question.type === "Multiple choice" || question.type === "True or false") {
+      const answerIndex = getChoiceAnswerIndex(question.options, question.answer);
+      if (answerIndex === -1) {
+        return "A choice question's answer did not match exactly one option.";
+      }
+      question.correctIndex = answerIndex;
+    }
+
+    if (!choiceTypes.includes(question.type)) {
+      if (
+        question.acceptedAnswers.length < 1 ||
+        question.acceptedAnswers.length > 5 ||
+        question.acceptedAnswers.some((answer) =>
+          typeof answer !== "string" || !answer.trim() || answer.length > 240
+        )
+      ) {
+        return "A written question did not include valid accepted answers.";
+      }
+    } else if (question.acceptedAnswers.length !== 0) {
+      return "A choice question must not include written accepted answers.";
     }
   }
 
@@ -209,7 +255,13 @@ function findAmericanSpellings(text) {
 
 function validateNzEnglish(questions) {
   for (const question of questions) {
-    const textValues = [question.prompt, question.answer, ...(question.options || [])];
+    const textValues = [
+      question.prompt,
+      question.answer,
+      question.hint,
+      ...(question.acceptedAnswers || []),
+      ...(question.options || []),
+    ];
     for (const text of textValues) {
       const americanSpelling = findAmericanSpellings(text);
       if (americanSpelling) {
@@ -239,13 +291,13 @@ function createPrompt(data) {
     `Include exactly this many questions of each type: ${typeDistribution}.`,
     "Every question must test knowledge or understanding of the topic, not study habits.",
     "Avoid repeating questions. Use accurate facts and age-appropriate language.",
-    'Return only valid JSON with one top-level property named "questions". Each question must contain exactly "type", "prompt", "options", "correctIndex", and "answer". Do not use markdown fences or add commentary.',
-    "For Multiple choice, provide exactly four options with one correct answer and the zero-based index of that answer.",
-    'For True or false, set options to ["True", "False"] and set the correct answer index to 0 or 1.',
-    'For Short answer, set options to [] and correctIndex to 0. Give a concise example answer that allows other valid wording.',
-    'For Fill in the blank, write a prompt with one clear "_____" blank, set options to [], correctIndex to 0, and put the missing word or phrase in answer.',
-    'For Flashcard, write a short recall prompt, set options to [], correctIndex to 0, and put the concise back-of-card answer in answer.',
-    "Give a clear answer or explanation for every question.",
+    'Return only valid JSON with one top-level property named "questions". Each question must contain exactly "type", "prompt", "options", "correctIndex", "answer", "hint", and "acceptedAnswers". Do not use markdown fences or add commentary.',
+    "For Multiple choice, provide exactly four options with one correct answer. Set correctIndex to that answer's zero-based option index, set answer to exactly the same text as that option with no extra explanation, set hint to an empty string, and acceptedAnswers to [].",
+    'For True or false, set options to ["True", "False"], set correctIndex to the correct option index, set answer to exactly "True" or "False" to match it, provide a short clue in hint, and set acceptedAnswers to [].',
+    "For Short answer, set options to [], correctIndex to 0, provide a concise example answer, add one to five exact valid answer phrasings to acceptedAnswers, and provide a clue in hint that does not reveal the answer.",
+    'For Fill in the blank, write a prompt with one clear "_____" blank, set options to [], correctIndex to 0, put the missing word or phrase in answer, add one to five exact valid answer phrasings to acceptedAnswers, and provide a non-revealing clue in hint.',
+    "For Flashcard, write a short recall prompt, set options to [], correctIndex to 0, put the concise back-of-card answer in answer, add one to five exact valid answer phrasings to acceptedAnswers, and provide a non-revealing clue in hint.",
+    "Hints must help the student think without giving away the answer.",
     `Input: ${JSON.stringify({
       topic: data.topic.trim(),
       yearLevel: data.yearLevel,

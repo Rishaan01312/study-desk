@@ -21,6 +21,7 @@
           <button class="nav-link" type="button" data-page="create"><span class="nav-icon">＋</span>Make a set</button>
           <button class="nav-link" type="button" data-page="sets"><span class="nav-icon">▤</span>My sets <span class="nav-count" id="saved-count">0</span></button>
           <button class="nav-link" type="button" data-page="progress"><span class="nav-icon">▦</span>Progress</button>
+          <button class="nav-link" type="button" data-page="shop"><span class="nav-icon">✦</span>Shop <span class="nav-count nav-coming-soon">Coming soon</span></button>
         </nav>
         <div class="sidebar-streak">
           <strong id="sidebar-streak">0 day streak</strong>
@@ -101,7 +102,7 @@
                     <label class="type-option"><input type="checkbox" name="questionType" value="Fill in the blank" /><span>Fill in the blank</span></label>
                     <label class="type-option"><input type="checkbox" name="questionType" value="Flashcard" /><span>Flashcards</span></label>
                   </div>
-                  <small class="field-hint">Only multiple choice and true or false questions count towards your score.</small>
+                  <small class="field-hint">Answer each question to earn tokens, use hints, and protect your hearts.</small>
                 </fieldset>
                 <div class="form-row form-bottom">
                   <div class="field-group">
@@ -125,6 +126,11 @@
                   <button class="icon-button" id="close-session" type="button" aria-label="Back to home">×</button>
                 </div>
               </div>
+              <div class="quiz-resources" aria-label="Quiz resources">
+                <div class="quiz-resource heart-resource"><span aria-hidden="true">♥</span><strong id="heart-count">5</strong><small id="heart-timer">Full hearts</small></div>
+                <div class="quiz-resource"><span aria-hidden="true">💡</span><strong id="hint-count">5</strong><small>hints</small></div>
+                <button class="quiz-resource token-resource" type="button" data-page="shop"><span aria-hidden="true">✦</span><strong id="token-count">0</strong><small>tokens</small></button>
+              </div>
               <div class="session-progress">
                 <div class="progress-label"><span id="progress-text">Question 1 of 8</span><span id="progress-percent">0% done</span></div>
                 <div class="progress-track"><span id="progress-fill"></span></div>
@@ -137,7 +143,7 @@
           <section class="page" id="results-page" aria-labelledby="results-title">
             <div class="results-hero"><p class="eyebrow">Results</p><h1 id="results-title">Set complete</h1><p id="results-subtitle"></p></div>
             <div class="results-stats">
-              <article class="result-stat result-correct"><div><strong id="result-score">—</strong><small>choice questions correct</small></div></article>
+              <article class="result-stat result-correct"><div><strong id="result-score">—</strong><small>questions correct</small></div></article>
               <article class="result-stat result-answered"><div><strong id="result-answered">0</strong><small>questions answered</small></div></article>
               <article class="result-stat result-streak"><div><strong id="result-streak">0 days</strong><small>current streak</small></div></article>
             </div>
@@ -148,6 +154,10 @@
           <section class="page" id="sets-page" aria-labelledby="sets-title">
             <div class="page-heading"><p class="eyebrow">Library</p><h1 id="sets-title">My sets</h1><p>Your saved study sets.</p></div>
             <div class="set-list" id="set-list"></div>
+          </section>
+
+          <section class="page" id="shop-page" aria-labelledby="shop-title">
+            <div class="page-heading"><h1 id="shop-title">Shop</h1><p>The shop is coming soon.</p></div>
           </section>
 
           <section class="page" id="progress-page" aria-labelledby="progress-title">
@@ -188,6 +198,7 @@
       <button class="nav-link" type="button" data-page="create"><span class="nav-icon">＋</span><span>Make</span></button>
       <button class="nav-link" type="button" data-page="sets"><span class="nav-icon">▤</span><span>Sets</span></button>
       <button class="nav-link" type="button" data-page="progress"><span class="nav-icon">▦</span><span>Progress</span></button>
+      <button class="nav-link" type="button" data-page="shop"><span class="nav-icon">✦</span><span>Shop</span><small class="mobile-nav-note">Coming soon</small></button>
     </nav>
 
     <dialog class="settings-dialog" id="settings-dialog">
@@ -205,19 +216,40 @@
     </dialog>
     <dialog class="settings-dialog update-log-dialog" id="update-log-dialog">
       <form method="dialog" class="dialog-close-row"><button class="icon-button" aria-label="Close update log">×</button></form>
-      <p class="eyebrow">Study Desk updates</p>
-      <h2>What’s new</h2>
-      <p class="dialog-copy">A quick look at the latest additions to your study desk.</p>
-      <ul class="update-log-list">
-        <li><strong>More ways to practise</strong><span>Create multiple-choice, true-or-false, short-answer, fill-in-the-blank and flashcard sets.</span></li>
-        <li><strong>Save and revisit your work</strong><span>Keep study sets, review completed sessions and see which questions to revisit.</span></li>
-        <li><strong>Track your study streak</strong><span>Follow daily activity in the calendar and earn gemstone badges at question milestones.</span></li>
-        <li><strong>Make it your own</strong><span>Set your default year level and difficulty, and print study sets for offline practice.</span></li>
-        <li><strong>A refreshed Study Desk</strong><span>Updated page navigation, pastel styling and icons.</span></li>
-      </ul>
+      <p class="eyebrow">Release history</p>
+      <h2>Study Desk updates</h2>
+      <p class="dialog-copy">A dated summary of what’s new.</p>
+      <ol class="update-log-list">
+        <li>
+          <time datetime="2026-12-10">10 December 2026</time>
+          <div>
+            <h3>Quiz resources</h3>
+            <p>Start quizzes with five persistent hearts; one regenerates every 25 minutes. Use hints for clues or to remove a wrong multiple-choice option, and earn a token for each correct answer. The Shop tab is coming soon!</p>
+          </div>
+        </li>
+        <li>
+          <time datetime="2026-12-07">7 December 2026</time>
+          <div>
+            <h3>Study sets and progress tracking</h3>
+            <p>Create five question styles, save and revisit sets, review results and mistakes, track study days in the calendar, and earn gemstone badges at question milestones.</p>
+          </div>
+        </li>
+        <li>
+          <time datetime="2026-12-06">6 December 2026</time>
+          <div>
+            <h3>AI question generation</h3>
+            <p>Generate questions for a chosen topic, year level, difficulty and question style.</p>
+          </div>
+        </li>
+      </ol>
       <form method="dialog"><button class="primary-button dialog-done">Done</button></form>
     </dialog>
-    <dialog class="confirm-dialog" id="confirm-dialog"><p class="eyebrow">Confirm</p><h2>Clear all study data?</h2><p>This removes saved sets, results, and streak history from this device. This can’t be undone.</p><div class="dialog-actions"><button class="secondary-button" id="cancel-clear" type="button">Keep my data</button><button class="danger-button" id="confirm-clear" type="button">Clear data</button></div></dialog>
+    <dialog class="confirm-dialog" id="confirm-dialog"><p class="eyebrow">Confirm</p><h2>Clear all study data?</h2><p>This removes saved sets, results, streak history, tokens, hearts and hints from this device. This can’t be undone.</p><div class="dialog-actions"><button class="secondary-button" id="cancel-clear" type="button">Keep my data</button><button class="danger-button" id="confirm-clear" type="button">Clear data</button></div></dialog>
+    <dialog class="confirm-dialog" id="out-of-hearts-dialog" aria-labelledby="out-of-hearts-title">
+      <p class="eyebrow">Quiz ended</p><h2 id="out-of-hearts-title">You’re out of hearts</h2>
+      <p id="out-of-hearts-copy">Your quiz has ended. One heart regenerates every 25 minutes. The shop is coming soon.</p>
+      <div class="dialog-actions"><button class="primary-button" id="end-quiz-from-hearts" type="button">View results</button></div>
+    </dialog>
     <dialog class="print-dialog" id="print-dialog">
       <div class="print-preview-actions"><h2>Print your study set</h2><button class="icon-button" id="close-print" type="button" aria-label="Close print preview">×</button></div>
       <div class="print-content" id="print-content"></div>
