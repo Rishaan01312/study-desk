@@ -10,6 +10,8 @@ const confirmDialog = document.querySelector("#confirm-dialog");
 const outOfHeartsDialog = document.querySelector("#out-of-hearts-dialog");
 
 const QUESTION_API_URL = window.STUDY_QUESTION_API || "";
+const ANSWER_API_URL = window.STUDY_ANSWER_API ||
+  QUESTION_API_URL.replace(/\/api\/questions\/?$/, "/api/check-answer");
 const STORAGE_KEY = "study-desk-data-v2";
 const LEGACY_SAVED_KEY = "studyroom-saved-sets";
 const BADGE_THRESHOLDS = [4, 10, 30, 50, 70, 100];
@@ -31,11 +33,11 @@ const CHOICE_TYPES = ["Multiple choice", "True or false"];
 const ALLOWED_TYPES = [...CHOICE_TYPES, "Short answer", "Fill in the blank", "Flashcard"];
 const PAGE_TITLES = {
   home: "Study Desk",
-  create: "Make a set · Study Desk",
-  sets: "My sets · Study Desk",
-  progress: "Your progress · Study Desk",
-  shop: "Shop · Study Desk",
-  results: "Set complete · Study Desk",
+  create: "Make a set - Study Desk",
+  sets: "My sets - Study Desk",
+  progress: "Your progress - Study Desk",
+  shop: "Shop - Study Desk",
+  results: "Set complete - Study Desk",
 };
 
 let data;
@@ -289,12 +291,24 @@ function getChoiceAnswerIndex(options, answer) {
 }
 
 function normaliseWrittenAnswer(value) {
-  return String(value)
+  const words = String(value)
     .normalize("NFKC")
     .trim()
     .toLowerCase()
+    .replace(/\bgo\s+to\b/g, "visit")
     .replace(/[.,!?;:()[\]{}"'’]/g, " ")
-    .replace(/\s+/g, " ");
+    .replace(/\s+/g, " ")
+    .split(" ")
+    .filter((word) => word && word !== "and" && word !== "or");
+
+  const canonicalWords = {
+    surfing: "surf",
+    swimming: "swim",
+    visiting: "visit",
+    going: "go",
+    parks: "park",
+  };
+  return words.map((word) => canonicalWords[word] || word).join(" ");
 }
 
 function isWrittenAnswerCorrect(question, answer) {
@@ -456,11 +470,58 @@ async function requestQuestions(requestData) {
     throw new Error("The question service returned an invalid response. Please try again.");
   }
   if (!response.ok) {
+    if (result.error === "Choose one or more valid question types.") {
+      throw new Error("The question service is out of date. Publish the latest Worker code to support all question styles.");
+    }
     throw new Error(typeof result.error === "string" && result.error
       ? result.error
       : `Question generation failed with status ${response.status}.`);
   }
   return validateQuestions(result.questions, requestData.types, requestData.count);
+}
+
+async function requestAnswerCheck(question, answer) {
+  if (!ANSWER_API_URL) {
+    throw new Error("Answer checking is not set up yet.");
+  }
+
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 30000);
+  let response;
+  try {
+    response = await fetch(ANSWER_API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question, answer }),
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw new Error("Answer checking took too long. Please try again.");
+    }
+    throw new Error("Could not reach the answer-checking service.");
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error("The answer-checking service returned an unreadable response.");
+  }
+  if (!result || typeof result !== "object" || Array.isArray(result)) {
+    throw new Error("The answer-checking service returned an invalid response.");
+  }
+  if (!response.ok) {
+    throw new Error(typeof result.error === "string" && result.error
+      ? result.error
+      : `Answer checking failed with status ${response.status}.`);
+  }
+  if (typeof result.correct !== "boolean") {
+    throw new Error("The answer-checking service returned an invalid response.");
+  }
+  return result.correct;
 }
 
 function updateProgress() {
@@ -551,7 +612,7 @@ function renderQuestion() {
 
   const checkButton = questionCard.querySelector("#check-answer");
   if (checkButton) {
-    checkButton.addEventListener("click", () => {
+    checkButton.addEventListener("click", async () => {
       if (answered.has(currentQuestion)) return;
       const answerInput = questionCard.querySelector("#written-answer");
       const response = answerInput.value.trim();
@@ -562,7 +623,22 @@ function renderQuestion() {
       }
       answerInput.disabled = true;
       checkButton.disabled = true;
-      submitQuestionAnswer(question, isWrittenAnswerCorrect(question, response));
+      let correct;
+      try {
+        correct = await requestAnswerCheck(question, response);
+      } catch (error) {
+        console.error("Could not check the written answer.", error);
+        if (isWrittenAnswerCorrect(question, response)) {
+          correct = true;
+        } else {
+          showToast("Could not check your answer. Please try again.");
+          answerInput.disabled = false;
+          checkButton.disabled = false;
+          answerInput.focus();
+          return;
+        }
+      }
+      submitQuestionAnswer(question, correct);
     });
   }
 
@@ -618,11 +694,7 @@ function startSession(set) {
   sessionState = { correctCount: 0, scoredCount: 0, mistakes: [], completed: false, hintedQuestions: new Set(), endedForHearts: false };
   document.querySelector("#session-title").textContent = `${activeSet.topic} practice`;
   document.querySelector("#session-subtitle").textContent =
-    `${activeSet.yearLevel} · ${getDifficultyDescription(activeSet.difficulty)} difficulty · ${activeSet.questions.length} questions`;
-  const saveButton = document.querySelector("#save-button");
-  const isSaved = data.savedSets.some((savedSet) => savedSet.id === activeSet.id);
-  saveButton.classList.toggle("saved", isSaved);
-  saveButton.textContent = isSaved ? "♥ Saved" : "♡ Save set";
+    `${activeSet.yearLevel}, ${getDifficultyDescription(activeSet.difficulty).toLowerCase()} difficulty, ${activeSet.questions.length} questions`;
   sessionPanel.classList.remove("hidden");
   document.querySelector("#next-question").disabled = false;
   renderQuestion();
@@ -663,6 +735,16 @@ async function createStudySet(event) {
   try {
     const questions = await requestQuestions({ topic, yearLevel, difficulty, types, count });
     const set = { id: createId(), topic, yearLevel, difficulty, types, count, questions, createdAt: new Date().toISOString() };
+    data.savedSets.unshift({ ...structuredClone(set), savedAt: new Date().toISOString() });
+    try {
+      persistData();
+    } catch (error) {
+      data.savedSets.shift();
+      console.error("Could not save the generated study set.", error);
+      formError.textContent = "Your set couldn’t be saved to My sets. Check the available storage on this device and try again.";
+      return;
+    }
+    renderAll();
     startSession(set);
     form.reset();
     document.querySelector("#year-level").value = data.settings.defaultYearLevel;
@@ -698,7 +780,7 @@ function finishSession() {
     showToast("Your results are ready, but this session could not be saved.");
   }
 
-  document.querySelector("#results-subtitle").textContent = `${activeSet.topic} · ${formatDate(new Date(finishedAt))}`;
+  document.querySelector("#results-subtitle").textContent = `${activeSet.topic}, completed ${formatDate(new Date(finishedAt))}`;
   document.querySelector("#result-score").textContent = sessionState.scoredCount
     ? `${sessionState.correctCount}/${sessionState.scoredCount}`
     : "Not scored";
@@ -732,32 +814,6 @@ function moveToNextQuestion() {
   questionCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
-function saveCurrentSet() {
-  if (!activeSet) return;
-  const previousSets = data.savedSets;
-  data.savedSets = [...data.savedSets];
-  const existingIndex = data.savedSets.findIndex((savedSet) => savedSet.id === activeSet.id);
-  if (existingIndex >= 0) {
-    data.savedSets.splice(existingIndex, 1);
-  } else {
-    data.savedSets.unshift({ ...structuredClone(activeSet), savedAt: new Date().toISOString() });
-  }
-  try {
-    persistData();
-  } catch (error) {
-    data.savedSets = previousSets;
-    console.error("Could not save this study set.", error);
-    showToast("This set could not be saved on this device.");
-    return;
-  }
-  const isSaved = existingIndex < 0;
-  const saveButton = document.querySelector("#save-button");
-  saveButton.classList.toggle("saved", isSaved);
-  saveButton.textContent = isSaved ? "♥ Saved" : "♡ Save set";
-  showToast(isSaved ? "Saved for next time." : "Removed from your saved sets.");
-  renderAll();
-}
-
 function printSet(set) {
   const questions = set.questions.map((question, index) => `
     <article class="question">
@@ -769,7 +825,7 @@ function printSet(set) {
     `<li><strong>${index + 1}.</strong> ${escapeHtml(question.answer)}</li>`
   ).join("");
   document.querySelector("#print-content").innerHTML = `
-    <header class="print-heading"><h1>${escapeHtml(set.topic)}</h1><p>${escapeHtml(set.yearLevel)} · ${escapeHtml(set.difficulty)} · ${set.questions.length} questions</p></header>
+    <header class="print-heading"><h1>${escapeHtml(set.topic)}</h1><p>${escapeHtml(set.yearLevel)}, ${escapeHtml((set.difficulty || "Steady").toLowerCase())} difficulty, ${set.questions.length} questions</p></header>
     ${questions}
     <section class="answer-key"><h2>Answer key</h2><ol>${answerKey}</ol></section>
   `;
@@ -779,12 +835,32 @@ function printSet(set) {
 function setFormFromSavedSet(set) {
   if (!set) return;
   topicInput.value = set.topic;
-  document.querySelector("#year-level").value = set.yearLevel;
-  document.querySelector("#difficulty").value = set.difficulty;
-  document.querySelector("#question-count").value = String(set.count);
-  const savedTypes = Array.isArray(set.types) ? set.types : ["Multiple choice", "Short answer"];
-  form.querySelectorAll('input[name="questionType"]').forEach((input) => {
-    input.checked = savedTypes.includes(input.value);
+  const yearSelect = document.querySelector("#year-level");
+  const difficultySelect = document.querySelector("#difficulty");
+  const countSelect = document.querySelector("#question-count");
+  const yearLevels = [...yearSelect.options].map((option) => option.value);
+  const difficulties = [...difficultySelect.options].map((option) => option.value);
+  const questionCounts = [...countSelect.options].map((option) => option.value);
+  yearSelect.value = yearLevels.includes(set.yearLevel)
+    ? set.yearLevel
+    : yearLevels.includes(data.settings.defaultYearLevel)
+      ? data.settings.defaultYearLevel
+      : yearLevels[0];
+  difficultySelect.value = difficulties.includes(set.difficulty)
+    ? set.difficulty
+    : difficulties.includes(data.settings.defaultDifficulty)
+      ? data.settings.defaultDifficulty
+      : difficulties[0];
+  countSelect.value = questionCounts.includes(String(set.count)) ? String(set.count) : "8";
+
+  const typeInputs = [...form.querySelectorAll('input[name="questionType"]')];
+  const savedTypes = Array.isArray(set.types) ? set.types : [];
+  const selectedTypes = typeInputs.filter((input) => savedTypes.includes(input.value));
+  const typesToSelect = selectedTypes.length
+    ? selectedTypes
+    : typeInputs.filter((input) => ["Multiple choice", "Short answer"].includes(input.value));
+  typeInputs.forEach((input) => {
+    input.checked = typesToSelect.includes(input);
   });
   sessionPanel.classList.add("hidden");
   showPage("create");
@@ -801,7 +877,7 @@ function renderSavedSets() {
 
   setList.innerHTML = data.savedSets.map((set) => `
     <article class="saved-set-card">
-      <div class="set-art" aria-hidden="true"></div><div class="set-card-copy"><p class="eyebrow">${escapeHtml(set.yearLevel || "Study set")} · ${escapeHtml(set.difficulty || "Steady")}</p><h2>${escapeHtml(set.topic)}</h2><p>${set.questions.length ? `${set.questions.length} questions · saved ${formatDate(new Date(set.savedAt || set.createdAt || Date.now()))}` : "Saved before full sets were available"}</p></div>
+      <div class="set-art" aria-hidden="true"></div><div class="set-card-copy"><p class="eyebrow">${escapeHtml(set.yearLevel || "Study set")}, ${escapeHtml((set.difficulty || "Steady").toLowerCase())} difficulty</p><h2>${escapeHtml(set.topic)}</h2><p>${set.questions.length ? `${set.questions.length} questions, saved ${formatDate(new Date(set.savedAt || set.createdAt || Date.now()))}` : "Saved before full sets were available"}</p></div>
       <div class="set-card-actions">
         ${set.questions.length ? `<button class="primary-button compact-button" type="button" data-action="study" data-id="${escapeHtml(set.id)}">Study <span>→</span></button><button class="secondary-button compact-button" type="button" data-action="print" data-id="${escapeHtml(set.id)}">Print</button>` : ""}
         <button class="secondary-button compact-button" type="button" data-action="remix" data-id="${escapeHtml(set.id)}">${set.questions.length ? "Remix" : "Make again"}</button>
@@ -817,7 +893,7 @@ function renderHistory(container, items, emptyMessage) {
     return;
   }
   container.innerHTML = items.map((item) => `
-    <article class="history-item"><span class="history-check">✓</span><div><strong>${escapeHtml(item.topic)}</strong><small>${formatDate(new Date(item.completedAt))} · ${item.questionCount} questions</small></div><span class="history-score">${item.scoredCount ? `${item.correctCount}/${item.scoredCount}` : "Practised"}</span></article>
+    <article class="history-item"><span class="history-check">✓</span><div><strong>${escapeHtml(item.topic)}</strong><small>${formatDate(new Date(item.completedAt))}, ${item.questionCount} questions</small></div><span class="history-score">${item.scoredCount ? `${item.correctCount}/${item.scoredCount}` : "Practised"}</span></article>
   `).join("");
 }
 
@@ -830,7 +906,7 @@ function renderWeekStrip() {
     const count = Number(data.dailyQuestions[key]) || 0;
     const level = getBadgeLevel(count);
     const isToday = key === getDateKey(today);
-    return `<div class="week-day ${isToday ? "is-today" : ""}"><span>${formatDate(date, { weekday: "short" })}</span><strong class="week-date">${date.getDate()}</strong>${renderBadgeIcon(level)}<small>${count ? `${count} ${count === 1 ? "Q" : "Qs"}` : "·"}</small></div>`;
+    return `<div class="week-day ${isToday ? "is-today" : ""}"><span>${formatDate(date, { weekday: "short" })}</span><strong class="week-date">${date.getDate()}</strong>${renderBadgeIcon(level)}<small>${count ? `${count} ${count === 1 ? "Q" : "Qs"}` : ""}</small></div>`;
   }).join("");
 }
 
@@ -861,7 +937,7 @@ function renderCalendar() {
 
 function renderLegend() {
   const labels = BADGE_NAMES.map((name, index) => {
-    return `<span>${renderBadgeIcon(index + 1)}${name} · ${BADGE_THRESHOLDS[index]} questions</span>`;
+    return `<span>${renderBadgeIcon(index + 1)}${name} badge, ${BADGE_THRESHOLDS[index]} questions</span>`;
   });
   document.querySelector("#calendar-legend").innerHTML = `
     <span><i class="legend-swatch no-badge"></i>No activity</span>
@@ -1000,7 +1076,6 @@ outOfHeartsDialog.addEventListener("close", () => {
     finishSession();
   }
 });
-document.querySelector("#save-button").addEventListener("click", saveCurrentSet);
 document.querySelector("#print-button").addEventListener("click", () => {
   if (activeSet) printSet(activeSet);
 });
