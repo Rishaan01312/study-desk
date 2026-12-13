@@ -792,6 +792,17 @@ button:disabled {
   box-shadow: 0 7px 25px rgb(74 55 95 / 4%);
 }
 
+.quiz-page {
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+.quiz-page .session-panel {
+  max-width: none;
+  margin: 0;
+  padding: 32px;
+}
+
 .session-header {
   display: flex;
   align-items: flex-start;
@@ -1525,7 +1536,7 @@ button:disabled {
 
 .update-log-list {
   display: grid;
-  gap: 0;
+  gap: 12px;
   margin: 18px 0;
   padding: 0;
   list-style: none;
@@ -1534,16 +1545,24 @@ button:disabled {
 .update-log-list li {
   display: grid;
   grid-template-columns: 132px minmax(0, 1fr);
-  gap: 14px;
-  padding: 15px 0;
-  border-top: 1px solid #eee8f2;
+  gap: 18px;
+  padding: 16px;
+  border: 1px solid #eee8f2;
+  border-radius: 14px;
+  background: #fffcff;
 }
 
 .update-log-list time {
-  padding-top: 2px;
+  align-self: start;
+  width: fit-content;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: #f3eefb;
   color: #806bb1;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
 }
 
 .update-log-list h3 {
@@ -1552,17 +1571,32 @@ button:disabled {
   font-size: 14px;
 }
 
-.update-log-list p {
+.update-log-list ul {
+  display: grid;
+  gap: 5px;
   margin: 0;
+  padding-left: 18px;
   color: #898394;
   font-size: 12px;
   line-height: 1.5;
 }
 
+.update-log-list li li {
+  display: list-item;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
 @media (max-width: 520px) {
   .update-log-list li {
     grid-template-columns: 1fr;
-    gap: 6px;
+    gap: 10px;
+  }
+
+  .update-log-list time {
+    justify-self: start;
   }
 }
 

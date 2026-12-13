@@ -37,6 +37,7 @@ const PAGE_TITLES = {
   sets: "My sets - Study Desk",
   progress: "Your progress - Study Desk",
   shop: "Shop - Study Desk",
+  quiz: "Quiz - Study Desk",
   results: "Set complete - Study Desk",
 };
 
@@ -190,6 +191,15 @@ function refreshHearts(now = Date.now()) {
   return changed;
 }
 
+function persistHeartRegeneration() {
+  try {
+    persistData();
+  } catch (error) {
+    console.error("Could not save your heart regeneration.", error);
+    showToast("Your heart count could not be saved on this device.");
+  }
+}
+
 function renderResources() {
   if (!data) return;
   const heartTimer = data.hearts < MAX_HEARTS && Number.isFinite(data.nextHeartAt)
@@ -212,12 +222,7 @@ function renderResources() {
 
 function updateHeartRegeneration() {
   if (refreshHearts()) {
-    try {
-      persistData();
-    } catch (error) {
-      console.error("Could not save your heart regeneration.", error);
-      showToast("Your heart count could not be saved on this device.");
-    }
+    persistHeartRegeneration();
   }
   renderResources();
 }
@@ -226,6 +231,7 @@ function spendHeart() {
   if (data.hearts <= 0) return false;
   if (data.hearts === MAX_HEARTS) data.nextHeartAt = Date.now() + HEART_REGEN_MS;
   data.hearts -= 1;
+  persistHeartRegeneration();
   renderResources();
   return true;
 }
@@ -235,6 +241,7 @@ function awardToken() {
 }
 
 function showPage(page) {
+  if (page === "quiz" && !activeSet) page = "home";
   const target = document.querySelector(`#${page}-page`);
   if (!target) return;
   document.querySelectorAll(".page").forEach((section) => section.classList.toggle("active", section === target));
@@ -693,13 +700,13 @@ function startSession(set) {
   answered = new Set();
   sessionState = { correctCount: 0, scoredCount: 0, mistakes: [], completed: false, hintedQuestions: new Set(), endedForHearts: false };
   document.querySelector("#session-title").textContent = `${activeSet.topic} practice`;
+  const questionCount = activeSet.questions.length;
   document.querySelector("#session-subtitle").textContent =
-    `${activeSet.yearLevel}, ${getDifficultyDescription(activeSet.difficulty).toLowerCase()} difficulty, ${activeSet.questions.length} questions`;
+    `${activeSet.yearLevel}, ${getDifficultyDescription(activeSet.difficulty).toLowerCase()} difficulty, ${questionCount} ${questionCount === 1 ? "question" : "questions"}`;
   sessionPanel.classList.remove("hidden");
   document.querySelector("#next-question").disabled = false;
   renderQuestion();
-  showPage("create");
-  window.setTimeout(() => sessionPanel.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+  showPage("quiz");
 }
 
 async function createStudySet(event) {
@@ -723,6 +730,11 @@ async function createStudySet(event) {
   }
   if (types.length === 0) {
     formError.textContent = "Choose at least one question style.";
+    return;
+  }
+  if (!Number.isInteger(count) || count < 5 || count > 100) {
+    formError.textContent = "Choose a whole number from 5 to 100 questions.";
+    document.querySelector("#question-count").focus();
     return;
   }
 
@@ -837,10 +849,9 @@ function setFormFromSavedSet(set) {
   topicInput.value = set.topic;
   const yearSelect = document.querySelector("#year-level");
   const difficultySelect = document.querySelector("#difficulty");
-  const countSelect = document.querySelector("#question-count");
+  const countInput = document.querySelector("#question-count");
   const yearLevels = [...yearSelect.options].map((option) => option.value);
   const difficulties = [...difficultySelect.options].map((option) => option.value);
-  const questionCounts = [...countSelect.options].map((option) => option.value);
   yearSelect.value = yearLevels.includes(set.yearLevel)
     ? set.yearLevel
     : yearLevels.includes(data.settings.defaultYearLevel)
@@ -851,7 +862,9 @@ function setFormFromSavedSet(set) {
     : difficulties.includes(data.settings.defaultDifficulty)
       ? data.settings.defaultDifficulty
       : difficulties[0];
-  countSelect.value = questionCounts.includes(String(set.count)) ? String(set.count) : "8";
+  countInput.value = Number.isInteger(set.count) && set.count >= 5 && set.count <= 100
+    ? String(set.count)
+    : "8";
 
   const typeInputs = [...form.querySelectorAll('input[name="questionType"]')];
   const savedTypes = Array.isArray(set.types) ? set.types : [];
@@ -1153,6 +1166,10 @@ document.querySelector("#confirm-clear").addEventListener("click", () => {
 window.addEventListener("hashchange", () => {
   const page = window.location.hash.slice(1);
   if (PAGE_TITLES[page]) showPage(page);
+});
+window.addEventListener("pageshow", updateHeartRegeneration);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) updateHeartRegeneration();
 });
 
 try {

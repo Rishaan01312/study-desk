@@ -107,9 +107,7 @@
                 <div class="form-row form-bottom">
                   <div class="field-group">
                     <label for="question-count">Number of questions</label>
-                    <select id="question-count" name="questionCount">
-                      <option value="5">5: quick warm-up</option><option value="8" selected>8: nice and steady</option><option value="12">12: deep focus</option><option value="15">15: full session</option>
-                    </select>
+                    <input id="question-count" name="questionCount" type="number" min="5" max="100" step="1" value="8" required />
                   </div>
                   <button class="primary-button generate-button" type="submit"><span>Make questions</span><span>→</span></button>
                 </div>
@@ -117,6 +115,9 @@
               <p class="form-error" id="form-error" role="alert"></p>
             </section>
 
+          </section>
+
+          <section class="page quiz-page" id="quiz-page" aria-labelledby="session-title">
             <section class="session-panel hidden" id="session-panel" aria-live="polite">
               <div class="session-header">
                 <div><p class="eyebrow">Question set</p><h2 id="session-title">Study set</h2><p class="session-subtitle" id="session-subtitle"></p></div>
@@ -220,31 +221,57 @@
       <p class="dialog-copy">A dated summary of what’s new.</p>
       <ol class="update-log-list">
         <li>
+          <time datetime="2026-12-13">13 December 2026</time>
+          <div>
+            <h3>More flexible quizzes</h3>
+            <ul>
+              <li>Study a saved set from a dedicated, full-page quiz layout.</li>
+              <li>Hearts continue regenerating while the app is closed and catch up when it reopens.</li>
+              <li>Choose any whole-number question count from 5 to 100.</li>
+              <li>Generate larger sets in batches so 100-question sets are reliable.</li>
+            </ul>
+          </div>
+        </li>
+        <li>
           <time datetime="2026-12-12">12 December 2026</time>
           <div>
             <h3>Smarter answers and automatic saving</h3>
-            <p>Written answers now use semantic AI checking, so equivalent wording, synonyms and different verb forms are accepted. Generated sets are saved to My sets automatically, and legacy saved sets now use valid defaults when remade.</p>
+            <ul>
+              <li>Written answers use semantic AI checking for equivalent wording, synonyms and different verb forms.</li>
+              <li>Generated sets save to My sets automatically.</li>
+              <li>Legacy saved sets use valid defaults when remade.</li>
+            </ul>
           </div>
         </li>
         <li>
           <time datetime="2026-12-10">10 December 2026</time>
           <div>
             <h3>Quiz resources</h3>
-            <p>Start quizzes with five persistent hearts; one regenerates every 25 minutes. Use hints for clues or to remove a wrong multiple-choice option, and earn a token for each correct answer. The Shop tab is coming soon!</p>
+            <ul>
+              <li>Start quizzes with five persistent hearts that regenerate every 25 minutes.</li>
+              <li>Use hints for clues or to remove a wrong multiple-choice option.</li>
+              <li>Earn a token for each correct answer.</li>
+            </ul>
           </div>
         </li>
         <li>
           <time datetime="2026-12-07">7 December 2026</time>
           <div>
             <h3>Study sets and progress tracking</h3>
-            <p>Create five question styles, save and revisit sets, review results and mistakes, track study days in the calendar, and earn gemstone badges at question milestones.</p>
+            <ul>
+              <li>Create five question styles and save or revisit sets.</li>
+              <li>Review results and mistakes.</li>
+              <li>Track study days and earn gemstone badges at question milestones.</li>
+            </ul>
           </div>
         </li>
         <li>
           <time datetime="2026-12-06">6 December 2026</time>
           <div>
             <h3>AI question generation</h3>
-            <p>Generate questions for a chosen topic, year level, difficulty and question style.</p>
+            <ul>
+              <li>Generate questions for a chosen topic, year level, difficulty and question style.</li>
+            </ul>
           </div>
         </li>
       </ol>
