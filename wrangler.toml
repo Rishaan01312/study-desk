@@ -4,6 +4,7 @@ compatibility_date = "2026-12-06"
 
 [vars]
 ALLOWED_ORIGINS = "http://localhost:8000,http://127.0.0.1:8000,https://rishaan01312.github.io"
+APP_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw4fzxae9st6-l0LHI6QdNugABl0P3zFkWRN_91bAEDaQkzK-ogkYgiptE_BY2UHiHWzg/exec"
 
 [ai]
 binding = "AI"

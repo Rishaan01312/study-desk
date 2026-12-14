@@ -70,6 +70,41 @@ function jsonResponse(data, status, origin, allowedOrigins) {
   return new Response(JSON.stringify(data), { status, headers });
 }
 
+async function logDeckToAppsScript(env, payload) {
+  if (!env.APP_SCRIPT_URL || !env.APP_SCRIPT_SECRET) {
+    throw new Error("The Apps Script logger is not configured.");
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
+  let response;
+  try {
+    response = await fetch(env.APP_SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ secret: env.APP_SCRIPT_SECRET, ...payload }),
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw new Error("The Apps Script logger timed out.");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error("The Apps Script logger returned an unreadable response.");
+  }
+  if (!response.ok || !result || result.ok !== true) {
+    throw new Error(result?.error || `The Apps Script logger failed with status ${response.status}.`);
+  }
+}
+
 function validateAnswerCheckInput(data) {
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     return "Request body must be an object.";
@@ -106,6 +141,42 @@ function validateAnswerCheckInput(data) {
     data.answer.length > 1200
   ) {
     return "The student answer is invalid.";
+  }
+  return null;
+}
+
+function validateDeckLogInput(data) {
+  if (
+    !data ||
+    typeof data !== "object" ||
+    Array.isArray(data) ||
+    !Array.isArray(data.decks) ||
+    data.decks.length === 0 ||
+    data.decks.length > 100
+  ) {
+    return "Provide a list of one to 100 decks.";
+  }
+
+  for (const deck of data.decks) {
+    if (
+      !deck ||
+      typeof deck.id !== "string" ||
+      !deck.id.trim() ||
+      typeof deck.createdAt !== "string" ||
+      typeof deck.topic !== "string" ||
+      !deck.topic.trim() ||
+      deck.topic.length > 80 ||
+      !yearLevels.includes(deck.yearLevel) ||
+      !difficulties.includes(deck.difficulty) ||
+      !Array.isArray(deck.types) ||
+      deck.types.length === 0 ||
+      deck.types.some((type) => !questionTypes.includes(type)) ||
+      !Number.isInteger(deck.questionCount) ||
+      deck.questionCount < 5 ||
+      deck.questionCount > 100
+    ) {
+      return "A deck in the backfill list is invalid.";
+    }
   }
   return null;
 }
@@ -410,7 +481,11 @@ export default {
     const origin = request.headers.get("Origin") || "";
     const allowedOrigins = getAllowedOrigins(env);
 
-    if (url.pathname !== "/api/questions" && url.pathname !== "/api/check-answer") {
+    if (
+      url.pathname !== "/api/questions" &&
+      url.pathname !== "/api/check-answer" &&
+      url.pathname !== "/api/log-decks"
+    ) {
       return jsonResponse({ error: "Not found." }, 404, origin, allowedOrigins);
     }
 
@@ -439,6 +514,13 @@ export default {
       return jsonResponse({ error: "Workers AI is not configured on the Worker." }, 503, origin, allowedOrigins);
     }
 
+    if (
+      (url.pathname === "/api/questions" || url.pathname === "/api/log-decks") &&
+      (!env.APP_SCRIPT_URL || !env.APP_SCRIPT_SECRET)
+    ) {
+      return jsonResponse({ error: "The private deck logger is not configured on the Worker." }, 503, origin, allowedOrigins);
+    }
+
     if (!env.GENERATION_LIMITER) {
       return jsonResponse({ error: "The Worker rate limit is not configured." }, 503, origin, allowedOrigins);
     }
@@ -450,7 +532,7 @@ export default {
     }
 
     const contentLength = Number(request.headers.get("Content-Length") || 0);
-    if (contentLength > 4000) {
+    if (contentLength > (url.pathname === "/api/log-decks" ? 1000000 : 4000)) {
       return jsonResponse({ error: "Request is too large." }, 413, origin, allowedOrigins);
     }
 
@@ -463,7 +545,9 @@ export default {
 
     const inputError = url.pathname === "/api/check-answer"
       ? validateAnswerCheckInput(data)
-      : validateInput(data);
+      : url.pathname === "/api/log-decks"
+        ? validateDeckLogInput(data)
+        : validateInput(data);
     if (inputError) {
       return jsonResponse({ error: inputError }, 400, origin, allowedOrigins);
     }
@@ -510,6 +594,27 @@ export default {
         return jsonResponse({ error: "Workers AI did not return a valid answer check. Please try again." }, 502, origin, allowedOrigins);
       }
       return jsonResponse({ correct: answerResult.correct }, 200, origin, allowedOrigins);
+    }
+
+    if (url.pathname === "/api/log-decks") {
+      try {
+        await logDeckToAppsScript(env, {
+          decks: data.decks.map((deck) => ({
+            id: deck.id,
+            createdAt: deck.createdAt,
+            topic: deck.topic.trim(),
+            yearLevel: deck.yearLevel,
+            difficulty: deck.difficulty,
+            types: deck.types,
+            questionCount: deck.questionCount,
+            origin,
+          })),
+        });
+      } catch (error) {
+        console.error("Could not backfill saved decks.", error);
+        return jsonResponse({ error: "The saved decks could not be logged. Please try again." }, 502, origin, allowedOrigins);
+      }
+      return jsonResponse({ ok: true }, 200, origin, allowedOrigins);
     }
 
     const batches = createQuestionBatches(data);
@@ -563,6 +668,24 @@ export default {
     if (nzEnglishError) {
       console.warn("Workers AI generated text that did not follow NZ English spelling.");
       return jsonResponse({ error: `Workers AI could not make an NZ English set. ${nzEnglishError} Please try again.` }, 502, origin, allowedOrigins);
+    }
+
+    try {
+      await logDeckToAppsScript(env, {
+        deck: {
+          id: crypto.randomUUID(),
+          createdAt: new Date().toISOString(),
+          topic: data.topic.trim(),
+          yearLevel: data.yearLevel,
+          difficulty: data.difficulty,
+          types: data.types,
+          questionCount: generatedQuestions.length,
+          origin,
+        },
+      });
+    } catch (error) {
+      console.error("Could not log the generated deck.", error);
+      return jsonResponse({ error: "The deck could not be logged. Please try again." }, 502, origin, allowedOrigins);
     }
 
     return jsonResponse({ questions: generatedQuestions }, 200, origin, allowedOrigins);

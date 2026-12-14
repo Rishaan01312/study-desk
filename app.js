@@ -12,8 +12,10 @@ const outOfHeartsDialog = document.querySelector("#out-of-hearts-dialog");
 const QUESTION_API_URL = window.STUDY_QUESTION_API || "";
 const ANSWER_API_URL = window.STUDY_ANSWER_API ||
   QUESTION_API_URL.replace(/\/api\/questions\/?$/, "/api/check-answer");
+const LOG_DECKS_API_URL = QUESTION_API_URL.replace(/\/api\/questions\/?$/, "/api/log-decks");
 const STORAGE_KEY = "study-desk-data-v2";
 const LEGACY_SAVED_KEY = "studyroom-saved-sets";
+const DECK_BACKFILL_KEY = "study-desk-deck-backfill-v1";
 const BADGE_THRESHOLDS = [4, 10, 30, 50, 70, 100];
 const BADGE_NAMES = ["Aqua", "Gold", "Sapphire", "Amethyst", "Rose", "Emerald"];
 const MAX_HEARTS = 5;
@@ -529,6 +531,42 @@ async function requestAnswerCheck(question, answer) {
     throw new Error("The answer-checking service returned an invalid response.");
   }
   return result.correct;
+}
+
+async function backfillSavedDecks() {
+  if (!LOG_DECKS_API_URL || localStorage.getItem(DECK_BACKFILL_KEY)) return;
+
+  const decks = data.savedSets
+    .filter((set) => set && Array.isArray(set.questions) && set.questions.length)
+    .map((set) => ({
+      id: set.id,
+      createdAt: set.createdAt || set.savedAt || new Date().toISOString(),
+      topic: set.topic,
+      yearLevel: set.yearLevel,
+      difficulty: set.difficulty,
+      types: Array.isArray(set.types) ? set.types : [],
+      questionCount: set.questions.length,
+    }));
+
+  if (!decks.length) {
+    localStorage.setItem(DECK_BACKFILL_KEY, "complete");
+    return;
+  }
+
+  try {
+    const response = await fetch(LOG_DECKS_API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ decks }),
+    });
+    const result = await response.json();
+    if (!response.ok || !result || result.ok !== true) {
+      throw new Error(result?.error || `Deck backfill failed with status ${response.status}.`);
+    }
+    localStorage.setItem(DECK_BACKFILL_KEY, "complete");
+  } catch (error) {
+    console.error("Could not backfill previously saved decks.", error);
+  }
 }
 
 function updateProgress() {
@@ -1185,6 +1223,7 @@ document.querySelector("#year-level").value = data.settings.defaultYearLevel;
 document.querySelector("#difficulty").value = data.settings.defaultDifficulty;
 renderLegend();
 renderAll();
+backfillSavedDecks();
 const initialPage = window.location.hash.slice(1);
 showPage(PAGE_TITLES[initialPage] ? initialPage : "home");
 updateHeartRegeneration();
