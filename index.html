@@ -7,7 +7,7 @@
     <meta name="description" content="Make study sets, keep track of your progress, and build a study streak." />
     <title>Study Desk</title>
     <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
-    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="styles.css?v=20261216" />
   </head>
   <body>
     <div class="app-shell">
@@ -21,7 +21,7 @@
           <button class="nav-link" type="button" data-page="create"><span class="nav-icon">＋</span>Make a set</button>
           <button class="nav-link" type="button" data-page="sets"><span class="nav-icon">▤</span>My sets <span class="nav-count" id="saved-count">0</span></button>
           <button class="nav-link" type="button" data-page="progress"><span class="nav-icon">▦</span>Progress</button>
-          <button class="nav-link" type="button" data-page="shop"><span class="nav-icon">✦</span>Shop <span class="nav-count nav-coming-soon">Coming soon</span></button>
+          <button class="nav-link" type="button" data-page="shop"><span class="nav-icon">✦</span>Shop</button>
         </nav>
         <div class="sidebar-streak">
           <strong id="sidebar-streak">0 day streak</strong>
@@ -127,7 +127,7 @@
                 </div>
               </div>
               <div class="quiz-resources" aria-label="Quiz resources">
-                <div class="quiz-resource heart-resource"><span aria-hidden="true">♥</span><strong id="heart-count">5</strong><small id="heart-timer">Full hearts</small></div>
+                <div class="quiz-resource heart-resource"><div class="heart-icons" id="heart-icons" aria-label="5 hearts left"></div><small id="heart-timer">Full hearts</small></div>
                 <div class="quiz-resource"><span aria-hidden="true">💡</span><strong id="hint-count">5</strong><small>hints</small></div>
                 <button class="quiz-resource token-resource" type="button" data-page="shop"><span aria-hidden="true">✦</span><strong id="token-count">0</strong><small>tokens</small></button>
               </div>
@@ -157,7 +157,71 @@
           </section>
 
           <section class="page" id="shop-page" aria-labelledby="shop-title">
-            <div class="page-heading"><h1 id="shop-title">Shop</h1><p>The shop is coming soon.</p></div>
+            <div class="page-heading"><p class="eyebrow">Token shop</p><h1 id="shop-title">Shop</h1><p>Use tokens earned from correct answers to replenish hints and hearts.</p></div>
+            <div class="shop-balances">
+              <div class="shop-balance"><span>Your tokens</span><strong id="shop-token-count">0</strong></div>
+              <div class="shop-balance"><span>Hints</span><strong id="shop-hint-count">5</strong></div>
+              <div class="shop-balance"><span>Hearts</span><strong id="shop-heart-count">5</strong></div>
+              <div class="shop-balance"><span>Freezes</span><strong id="shop-freeze-count">0</strong></div>
+              <div class="shop-balance"><span>Repairs</span><strong id="shop-repair-count">0</strong></div>
+            </div>
+            <button class="secondary-button" id="back-to-quiz" type="button" hidden>Back to quiz</button>
+            <div class="shop-grid">
+              <section class="panel shop-card" aria-labelledby="hint-shop-title">
+                <span class="shop-card-icon" aria-hidden="true">💡</span>
+                <h2 id="hint-shop-title">Hints</h2>
+                <p>Reveal a clue or remove a wrong option.</p>
+                <div class="shop-packs">
+                  <button class="shop-pack" type="button" data-buy="hints" data-quantity="1"><span>x1 hint</span><strong>5 tokens</strong></button>
+                  <button class="shop-pack" type="button" data-buy="hints" data-quantity="5"><span>x5 hints</span><strong>22 tokens</strong></button>
+                  <button class="shop-pack" type="button" data-buy="hints" data-quantity="10"><span>x10 hints</span><strong>40 tokens</strong></button>
+                </div>
+              </section>
+              <section class="panel shop-card" aria-labelledby="heart-shop-title">
+                <span class="shop-card-icon heart-shop-icon" aria-hidden="true">
+                  <svg viewBox="0 0 48 48" focusable="false"><path d="M24 40S7 30 7 17a9 9 0 0 1 17-4 9 9 0 0 1 17 4c0 13-17 23-17 23Z" fill="#e87989"/></svg>
+                </span>
+                <h2 id="heart-shop-title">Hearts</h2>
+                <p>Keep practising after an incorrect answer.</p>
+                <div class="shop-packs">
+                  <button class="shop-pack" type="button" data-buy="hearts" data-quantity="1"><span>x1 heart</span><strong>8 tokens</strong></button>
+                  <button class="shop-pack refill-pack" type="button" data-buy="hearts" data-quantity="refill"><span>Full refill</span><strong>35 tokens</strong></button>
+                </div>
+              </section>
+              <section class="panel shop-card" aria-labelledby="freeze-shop-title">
+                <span class="shop-card-icon streak-freeze-icon" aria-hidden="true">
+                  <svg viewBox="0 0 48 48" focusable="false"><circle cx="24" cy="24" r="19" fill="#6bd4dd"/><path d="M24 10v28M12 17l24 14M12 31l24-14M18 12l6 5 6-5M18 36l6-5 6 5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </span>
+                <h2 id="freeze-shop-title">Streak freezes</h2>
+                <p>Automatically protect your streak when you miss a day.</p>
+                <div class="shop-packs">
+                  <button class="shop-pack" type="button" data-buy="streakFreezes" data-quantity="1"><span>x1 freeze</span><strong>35 tokens</strong></button>
+                  <button class="shop-pack" type="button" data-buy="streakFreezes" data-quantity="3"><span>x3 freezes</span><strong>99 tokens</strong></button>
+                </div>
+              </section>
+              <section class="panel shop-card" aria-labelledby="repair-shop-title">
+                <span class="shop-card-icon streak-repair-icon" aria-hidden="true">
+                  <svg viewBox="0 0 48 48" focusable="false"><circle cx="24" cy="24" r="19" fill="#f7c948"/><path d="M31 12a10 10 0 0 0-12 13L10 34l4 4 9-9a10 10 0 0 0 13-12l-6 6-5-5z" fill="#ef4654" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>
+                </span>
+                <h2 id="repair-shop-title">Streak repairs</h2>
+                <p>Revisit a missed day in your calendar and restore it.</p>
+                <div class="shop-packs">
+                  <button class="shop-pack" type="button" data-buy="streakRepairs" data-quantity="1"><span>x1 repair</span><strong>49 tokens</strong></button>
+                  <button class="shop-pack" type="button" data-buy="streakRepairs" data-quantity="3"><span>x3 repairs</span><strong>140 tokens</strong></button>
+                </div>
+              </section>
+              <section class="panel shop-card dark-theme-card" id="dark-theme-card" aria-labelledby="dark-theme-shop-title">
+                <span class="shop-card-icon" aria-hidden="true">
+                  <svg viewBox="0 0 48 48" focusable="false"><path d="M35 31a15 15 0 0 1-18-18 15 15 0 1 0 18 18Z" fill="#9071db" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>
+                </span>
+                <h2 id="dark-theme-shop-title">Dark theme</h2>
+                <p>Use a darker, lower-glare theme across the whole app.</p>
+                <div class="shop-current"><span>Status</span><strong id="dark-theme-status">Not unlocked</strong></div>
+                <div class="shop-packs">
+                  <button class="shop-pack refill-pack" type="button" data-buy="darkTheme" data-quantity="1"><span>Unlock dark theme</span><strong>25 tokens</strong></button>
+                </div>
+              </section>
+            </div>
           </section>
 
           <section class="page" id="progress-page" aria-labelledby="progress-title">
@@ -198,7 +262,7 @@
       <button class="nav-link" type="button" data-page="create"><span class="nav-icon">＋</span><span>Make</span></button>
       <button class="nav-link" type="button" data-page="sets"><span class="nav-icon">▤</span><span>Sets</span></button>
       <button class="nav-link" type="button" data-page="progress"><span class="nav-icon">▦</span><span>Progress</span></button>
-      <button class="nav-link" type="button" data-page="shop"><span class="nav-icon">✦</span><span>Shop</span><small class="mobile-nav-note">Coming soon</small></button>
+      <button class="nav-link" type="button" data-page="shop"><span class="nav-icon">✦</span><span>Shop</span></button>
     </nav>
 
     <dialog class="settings-dialog" id="settings-dialog">
@@ -210,8 +274,14 @@
       <label class="field-group" for="default-difficulty">Default difficulty
         <select id="default-difficulty"><option value="Gentle">Gentle</option><option value="Steady">Steady</option><option value="Stretch">Stretch</option></select>
       </label>
+      <label class="field-group" for="theme-select">Theme
+        <select id="theme-select"><option value="light">Light</option><option value="dark">Dark</option></select>
+      </label>
       <p class="local-note">Your sets and streak are saved on this device only.</p>
-      <button class="danger-button" id="clear-data" type="button">Clear my study data</button>
+      <div class="settings-actions">
+        <button class="danger-button" id="clear-data" type="button">Clear my study data</button>
+        <button class="danger-button reset-button" id="reset-app" type="button">Reset app</button>
+      </div>
       <form method="dialog"><button class="primary-button dialog-done">Done</button></form>
     </dialog>
     <dialog class="settings-dialog update-log-dialog" id="update-log-dialog">
@@ -220,6 +290,20 @@
       <h2>Study Desk updates</h2>
       <p class="dialog-copy">A dated summary of what’s new.</p>
       <ol class="update-log-list">
+        <li>
+          <time datetime="2026-12-16">16 December 2026</time>
+          <div>
+            <h3>Shop, streak, theme and math upgrades</h3>
+            <ul>
+              <li>Buy hints, hearts, streak freezes, streak repairs and Dark theme with tokens.</li>
+              <li>Purchases now have confirmations and repair or freeze symbols show on the calendar when used.</li>
+              <li>Workers AI automatically detect mathematics topics and uses Math practice - a newly added system for interactive math learning.</li>
+              <li>Practise equations and stacked algorithmic addition or subtraction have interactive answer boxes.</li>
+              <li>Use a full-site Dark theme with improved contrast and spacing. (purchased in the Shop)</li>
+              <li>Reset the entire app from Settings for a fresh start.</li>
+            </ul>
+          </div>
+        </li>
         <li>
           <time datetime="2026-12-14">14 December 2026</time>
           <div>
@@ -289,10 +373,28 @@
       <form method="dialog"><button class="primary-button dialog-done">Done</button></form>
     </dialog>
     <dialog class="confirm-dialog" id="confirm-dialog"><p class="eyebrow">Confirm</p><h2>Clear all study data?</h2><p>This removes saved sets, results, streak history, tokens, hearts and hints from this device. This can’t be undone.</p><div class="dialog-actions"><button class="secondary-button" id="cancel-clear" type="button">Keep my data</button><button class="danger-button" id="confirm-clear" type="button">Clear data</button></div></dialog>
+    <dialog class="confirm-dialog" id="reset-app-dialog" aria-labelledby="reset-app-title">
+      <p class="eyebrow">Full reset</p><h2 id="reset-app-title">Reset the entire app?</h2><p>This restores the original app state, including saved sets, progress, tokens, hearts, hints, shop purchases, streak items and settings. This can’t be undone.</p>
+      <div class="dialog-actions"><button class="secondary-button" id="cancel-reset-app" type="button">Keep app</button><button class="danger-button" id="confirm-reset-app" type="button">Reset app</button></div>
+    </dialog>
+    <dialog class="confirm-dialog" id="action-confirm-dialog" aria-labelledby="action-confirm-title">
+      <p class="eyebrow">Confirm action</p><h2 id="action-confirm-title">Are you sure?</h2><p id="action-confirm-copy"></p>
+      <div class="dialog-actions"><button class="secondary-button" id="cancel-action-confirm" type="button">Cancel</button><button class="primary-button" id="confirm-action" type="button">Confirm</button></div>
+    </dialog>
     <dialog class="confirm-dialog" id="out-of-hearts-dialog" aria-labelledby="out-of-hearts-title">
-      <p class="eyebrow">Quiz ended</p><h2 id="out-of-hearts-title">You’re out of hearts</h2>
-      <p id="out-of-hearts-copy">Your quiz has ended. One heart regenerates every 25 minutes. The shop is coming soon.</p>
-      <div class="dialog-actions"><button class="primary-button" id="end-quiz-from-hearts" type="button">View results</button></div>
+      <p class="eyebrow">No hearts left</p><h2 id="out-of-hearts-title">You’re out of hearts</h2>
+      <p id="out-of-hearts-copy">You’re out of hearts. One heart regenerates every 25 minutes.</p>
+      <div class="dialog-actions"><button class="primary-button" id="buy-hearts-from-dialog" type="button">Visit shop</button><button class="secondary-button" id="end-quiz-from-hearts" type="button">No, thanks</button></div>
+    </dialog>
+    <dialog class="confirm-dialog" id="resource-shop-dialog" aria-labelledby="resource-shop-title">
+      <p class="eyebrow">You’re out</p><h2 id="resource-shop-title">You’re out of hints</h2>
+      <p id="resource-shop-copy">Visit the shop to buy more hints.</p>
+      <div class="dialog-actions"><button class="primary-button" id="visit-resource-shop" type="button">Visit shop</button><button class="secondary-button" id="decline-resource-shop" type="button">No, thanks</button></div>
+    </dialog>
+    <dialog class="confirm-dialog" id="dark-theme-dialog" aria-labelledby="dark-theme-dialog-title">
+      <p class="eyebrow">Theme locked</p><h2 id="dark-theme-dialog-title">Dark theme isn’t unlocked yet</h2>
+      <p>Buy Dark theme from the Shop to switch to it in Settings.</p>
+      <div class="dialog-actions"><button class="primary-button" id="visit-dark-theme-shop" type="button">Visit shop</button><button class="secondary-button" id="decline-dark-theme-shop" type="button">No, thanks</button></div>
     </dialog>
     <dialog class="print-dialog" id="print-dialog">
       <div class="print-preview-actions"><h2>Print your study set</h2><button class="icon-button" id="close-print" type="button" aria-label="Close print preview">×</button></div>

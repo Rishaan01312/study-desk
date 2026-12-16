@@ -7,7 +7,10 @@ const toast = document.querySelector("#toast");
 const settingsDialog = document.querySelector("#settings-dialog");
 const updateLogDialog = document.querySelector("#update-log-dialog");
 const confirmDialog = document.querySelector("#confirm-dialog");
+const resetAppDialog = document.querySelector("#reset-app-dialog");
+const actionConfirmDialog = document.querySelector("#action-confirm-dialog");
 const outOfHeartsDialog = document.querySelector("#out-of-hearts-dialog");
+const resourceShopDialog = document.querySelector("#resource-shop-dialog");
 
 const QUESTION_API_URL = window.STUDY_QUESTION_API || "";
 const ANSWER_API_URL = window.STUDY_ANSWER_API ||
@@ -20,6 +23,13 @@ const BADGE_THRESHOLDS = [4, 10, 30, 50, 70, 100];
 const BADGE_NAMES = ["Aqua", "Gold", "Sapphire", "Amethyst", "Rose", "Emerald"];
 const MAX_HEARTS = 5;
 const STARTING_HINTS = 5;
+const SHOP_PACKS = {
+  hints: { 1: 5, 5: 22, 10: 40 },
+  hearts: { 1: 8, refill: 35 },
+  streakFreezes: { 1: 35, 3: 99 },
+  streakRepairs: { 1: 49, 3: 140 },
+  darkTheme: { 1: 25 },
+};
 const HEART_REGEN_MS = 25 * 60 * 1000;
 const BADGE_GEM_SVG = `<svg viewBox="0 0 40 44" focusable="false">
   <path d="M12 2h16l10 10-5 20-13 10L7 32 2 12z" fill="currentColor" stroke="#fff" stroke-opacity=".72" stroke-width="1.5" stroke-linejoin="round"/>
@@ -31,8 +41,10 @@ const BADGE_GEM_SVG = `<svg viewBox="0 0 40 44" focusable="false">
   <path d="M32 11L20 22v20z" fill="#fff" fill-opacity=".25"/>
   <path d="M12 6h7M10 9h3" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="1.4" stroke-linecap="round"/>
 </svg>`;
+const STREAK_FREEZE_SVG = `<svg viewBox="0 0 48 48" focusable="false"><circle cx="24" cy="24" r="19" fill="#6bd4dd"/><path d="M24 10v28M12 17l24 14M12 31l24-14M18 12l6 5 6-5M18 36l6-5 6 5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const STREAK_REPAIR_SVG = `<svg viewBox="0 0 48 48" focusable="false"><circle cx="24" cy="24" r="19" fill="#f7c948"/><path d="M31 12a10 10 0 0 0-12 13L10 34l4 4 9-9a10 10 0 0 0 13-12l-6 6-5-5z" fill="#ef4654" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>`;
 const CHOICE_TYPES = ["Multiple choice", "True or false"];
-const ALLOWED_TYPES = [...CHOICE_TYPES, "Short answer", "Fill in the blank", "Flashcard"];
+const ALLOWED_TYPES = [...CHOICE_TYPES, "Short answer", "Fill in the blank", "Flashcard", "Math practice"];
 const PAGE_TITLES = {
   home: "Study Desk",
   create: "Make a set - Study Desk",
@@ -49,6 +61,7 @@ let answered = new Set();
 let activeSet = null;
 let sessionState = null;
 let toastTimeout;
+let pendingConfirmationAction = null;
 let calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 
 function createEmptyData() {
@@ -59,8 +72,13 @@ function createEmptyData() {
     tokens: 0,
     hearts: MAX_HEARTS,
     hints: STARTING_HINTS,
+    streakFreezes: 0,
+    streakRepairs: 0,
+    darkThemeUnlocked: false,
+    streakFreezeDates: [],
+    streakRepairedDates: [],
     nextHeartAt: null,
-    settings: { defaultYearLevel: "Year 9", defaultDifficulty: "Steady" },
+    settings: { defaultYearLevel: "Year 9", defaultDifficulty: "Steady", theme: "light" },
   };
 }
 
@@ -100,8 +118,19 @@ function readStudyData() {
     savedSets: Array.isArray(parsed.savedSets) ? parsed.savedSets : [],
     history: Array.isArray(parsed.history) ? parsed.history : [],
     tokens: Number.isSafeInteger(parsed.tokens) && parsed.tokens >= 0 ? parsed.tokens : 0,
-    hearts: Number.isSafeInteger(parsed.hearts) ? Math.min(MAX_HEARTS, Math.max(0, parsed.hearts)) : MAX_HEARTS,
+    hearts: Number.isSafeInteger(parsed.hearts)
+      ? Math.min(MAX_HEARTS, Math.max(0, parsed.hearts))
+      : MAX_HEARTS,
     hints: Number.isSafeInteger(parsed.hints) && parsed.hints >= 0 ? parsed.hints : STARTING_HINTS,
+    streakFreezes: Number.isSafeInteger(parsed.streakFreezes) && parsed.streakFreezes >= 0
+      ? parsed.streakFreezes
+      : 0,
+    streakRepairs: Number.isSafeInteger(parsed.streakRepairs) && parsed.streakRepairs >= 0
+      ? parsed.streakRepairs
+      : 0,
+    darkThemeUnlocked: parsed.darkThemeUnlocked === true,
+    streakFreezeDates: Array.isArray(parsed.streakFreezeDates) ? parsed.streakFreezeDates : [],
+    streakRepairedDates: Array.isArray(parsed.streakRepairedDates) ? parsed.streakRepairedDates : [],
     nextHeartAt: Number.isFinite(parsed.nextHeartAt) ? parsed.nextHeartAt : null,
     dailyQuestions: parsed.dailyQuestions && typeof parsed.dailyQuestions === "object"
       ? parsed.dailyQuestions
@@ -109,6 +138,9 @@ function readStudyData() {
     settings: {
       ...createEmptyData().settings,
       ...(parsed.settings || {}),
+      theme: parsed.settings?.theme === "dark" && parsed.darkThemeUnlocked === true
+        ? "dark"
+        : "light",
     },
   };
 }
@@ -202,13 +234,21 @@ function persistHeartRegeneration() {
   }
 }
 
-function renderResources() {
+function renderResources(previousHeartCount = data.hearts) {
   if (!data) return;
   const heartTimer = data.hearts < MAX_HEARTS && Number.isFinite(data.nextHeartAt)
     ? `Next heart in ${formatCountdown(data.nextHeartAt - Date.now())}`
     : "Full hearts";
+  const heartIcons = document.querySelector("#heart-icons");
+  if (heartIcons) {
+    const heartCapacity = Math.max(MAX_HEARTS, data.hearts);
+    const lostHeartIndex = previousHeartCount > data.hearts ? previousHeartCount - 1 : -1;
+    heartIcons.innerHTML = Array.from({ length: heartCapacity }, (_, index) =>
+      `<span class="heart-icon ${index >= data.hearts ? "is-lost" : ""} ${index === lostHeartIndex ? "heart-lost" : ""}" data-heart="${index}" aria-hidden="true">♥</span>`
+    ).join("");
+    heartIcons.setAttribute("aria-label", `${data.hearts} ${data.hearts === 1 ? "heart" : "hearts"} left`);
+  }
   [
-    ["#heart-count", data.hearts],
     ["#hint-count", data.hints],
     ["#token-count", data.tokens],
     ["#heart-timer", heartTimer],
@@ -218,7 +258,7 @@ function renderResources() {
   });
   if (data.hearts < MAX_HEARTS && Number.isFinite(data.nextHeartAt)) {
     document.querySelector("#out-of-hearts-copy").textContent =
-      `Your quiz has ended. One heart regenerates every 25 minutes. Your next heart arrives in ${formatCountdown(data.nextHeartAt - Date.now())}. The shop is coming soon.`;
+      `You’re out of hearts. One heart regenerates every 25 minutes. Your next heart arrives in ${formatCountdown(data.nextHeartAt - Date.now())}.`;
   }
 }
 
@@ -231,11 +271,117 @@ function updateHeartRegeneration() {
 
 function spendHeart() {
   if (data.hearts <= 0) return false;
+  const previousHeartCount = data.hearts;
   if (data.hearts === MAX_HEARTS) data.nextHeartAt = Date.now() + HEART_REGEN_MS;
   data.hearts -= 1;
   persistHeartRegeneration();
-  renderResources();
+  renderResources(previousHeartCount);
   return true;
+}
+
+function renderShop() {
+  document.querySelector("#shop-token-count").textContent = data.tokens;
+  document.querySelector("#shop-hint-count").textContent = data.hints;
+  document.querySelector("#shop-heart-count").textContent = data.hearts;
+  document.querySelector("#shop-freeze-count").textContent = data.streakFreezes;
+  document.querySelector("#shop-repair-count").textContent = data.streakRepairs;
+  const darkThemeButton = document.querySelector('[data-buy="darkTheme"]');
+  const darkThemeStatus = document.querySelector("#dark-theme-status");
+  darkThemeStatus.textContent = data.darkThemeUnlocked ? "Unlocked" : "Not unlocked";
+  darkThemeButton.disabled = data.darkThemeUnlocked || data.tokens < SHOP_PACKS.darkTheme[1];
+  darkThemeButton.querySelector("span").textContent = data.darkThemeUnlocked
+    ? "Dark theme unlocked"
+    : "Unlock dark theme";
+  document.querySelector("#back-to-quiz").hidden = !activeSet;
+  document.querySelectorAll("[data-buy]").forEach((button) => {
+    const resource = button.dataset.buy;
+    const quantity = button.dataset.quantity === "refill"
+      ? "refill"
+      : Number(button.dataset.quantity);
+    const cost = SHOP_PACKS[resource][quantity];
+    const resourceFull = resource === "hearts" && data.hearts >= MAX_HEARTS;
+    const themeUnlocked = resource === "darkTheme" && data.darkThemeUnlocked;
+    button.disabled = data.tokens < cost || resourceFull || themeUnlocked;
+  });
+}
+
+function purchaseResource(resource, quantity) {
+  const cost = SHOP_PACKS[resource]?.[quantity];
+  if (!cost) return;
+  if (resource === "hearts" && data.hearts >= MAX_HEARTS) {
+    showToast("Your hearts are already full.");
+    return;
+  }
+  if (data.tokens < cost) {
+    showToast("You don’t have enough tokens for that pack.");
+    return;
+  }
+  const previous = {
+    tokens: data.tokens,
+    hints: data.hints,
+    hearts: data.hearts,
+    streakFreezes: data.streakFreezes,
+    streakRepairs: data.streakRepairs,
+    darkThemeUnlocked: data.darkThemeUnlocked,
+  };
+  data.tokens -= cost;
+  if (resource === "hints") data.hints += quantity;
+  if (resource === "hearts" && quantity === "refill") data.hearts = MAX_HEARTS;
+  if (resource === "hearts" && quantity !== "refill") data.hearts = Math.min(MAX_HEARTS, data.hearts + quantity);
+  if (resource === "streakFreezes") data.streakFreezes += quantity;
+  if (resource === "streakRepairs") data.streakRepairs += quantity;
+  if (resource === "darkTheme") data.darkThemeUnlocked = true;
+  try {
+    persistData();
+  } catch (error) {
+    data.tokens = previous.tokens;
+    data.hints = previous.hints;
+    data.hearts = previous.hearts;
+    data.streakFreezes = previous.streakFreezes;
+    data.streakRepairs = previous.streakRepairs;
+    data.darkThemeUnlocked = previous.darkThemeUnlocked;
+    console.error("Could not save your shop purchase.", error);
+    showToast("Your purchase could not be saved.");
+    renderResources();
+    renderShop();
+    return;
+  }
+  renderResources();
+  renderShop();
+  if (quantity === "refill") {
+    showToast("Hearts fully refilled.");
+  } else if (resource === "streakFreezes") {
+    showToast(`${quantity} streak ${quantity === 1 ? "freeze" : "freezes"} added.`);
+  } else if (resource === "streakRepairs") {
+    showToast(`${quantity} streak ${quantity === 1 ? "repair" : "repairs"} added.`);
+  } else if (resource === "darkTheme") {
+    showToast("Dark theme unlocked.");
+  } else {
+    const resourceName = quantity === 1
+      ? (resource === "hints" ? "hint" : "heart")
+      : (resource === "hints" ? "hints" : "hearts");
+    showToast(`${quantity} ${resourceName} added.`);
+  }
+}
+
+function showActionConfirmation({ title, copy, confirmLabel, danger = false, action }) {
+  document.querySelector("#action-confirm-title").textContent = title;
+  document.querySelector("#action-confirm-copy").textContent = copy;
+  const confirmButton = document.querySelector("#confirm-action");
+  confirmButton.textContent = confirmLabel;
+  confirmButton.className = danger ? "danger-button" : "primary-button";
+  pendingConfirmationAction = action;
+  actionConfirmDialog.showModal();
+}
+
+function showResourceShopDialog(resource) {
+  const isHints = resource === "hints";
+  document.querySelector("#resource-shop-title").textContent =
+    isHints ? "You’re out of hints" : "You’re out of hearts";
+  document.querySelector("#resource-shop-copy").textContent =
+    isHints ? "Visit the shop to buy more hints." : "Visit the shop to buy more hearts.";
+  resourceShopDialog.dataset.resource = resource;
+  resourceShopDialog.showModal();
 }
 
 function awardToken() {
@@ -246,6 +392,7 @@ function showPage(page) {
   if (page === "quiz" && !activeSet) page = "home";
   const target = document.querySelector(`#${page}-page`);
   if (!target) return;
+  if (page === "shop") renderShop();
   document.querySelectorAll(".page").forEach((section) => section.classList.toggle("active", section === target));
   document.querySelectorAll("[data-page]").forEach((button) => {
     button.classList.toggle("active", button.dataset.page === page);
@@ -257,10 +404,16 @@ function showPage(page) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
+function applyTheme(theme) {
+  const selectedTheme = theme === "dark" ? "dark" : "light";
+  document.documentElement.dataset.theme = selectedTheme;
+  document.querySelector('meta[name="theme-color"]').content =
+    selectedTheme === "dark" ? "#18151f" : "#fffaf4";
+}
+
 function getStreaks() {
-  const studyDays = Object.keys(data.dailyQuestions)
-    .filter((key) => Number(data.dailyQuestions[key]) > 0)
-    .sort();
+  const activityKeys = getStreakActivityKeys();
+  const studyDays = [...activityKeys].sort();
   const today = getDateKey();
   const yesterday = getDateKey(addDays(new Date(), -1));
   let current = 0;
@@ -280,6 +433,67 @@ function getStreaks() {
     previous = key;
   }
   return { current, longest };
+}
+
+function getStreakActivityKeys() {
+  return new Set([
+    ...Object.keys(data.dailyQuestions).filter((key) => Number(data.dailyQuestions[key]) > 0),
+    ...data.streakFreezeDates,
+    ...data.streakRepairedDates,
+  ]);
+}
+
+function applyAutomaticStreakFreezes() {
+  const studyDays = Object.keys(data.dailyQuestions)
+    .filter((key) => Number(data.dailyQuestions[key]) > 0)
+    .sort();
+  if (!studyDays.length || data.streakFreezes <= 0) return false;
+
+  const today = getDateKey();
+  let cursor = getDateKey(addDays(dateFromKey(studyDays.at(-1)), 1));
+  let changed = false;
+  while (cursor < today && data.streakFreezes > 0) {
+    if (!getStreakActivityKeys().has(cursor)) {
+      data.streakFreezeDates.push(cursor);
+      data.streakFreezes -= 1;
+      changed = true;
+    }
+    cursor = getDateKey(addDays(dateFromKey(cursor), 1));
+  }
+  return changed;
+}
+
+function isRepairableDate(key) {
+  if (
+    data.streakRepairs <= 0 ||
+    key >= getDateKey() ||
+    getStreakActivityKeys().has(key)
+  ) {
+    return false;
+  }
+  const activityKeys = [...getStreakActivityKeys()].sort();
+  return activityKeys.some((activeKey) => activeKey < key) &&
+    activityKeys.some((activeKey) => activeKey > key);
+}
+
+function applyStreakRepair(key) {
+  if (!isRepairableDate(key)) {
+    showToast("That day can’t be repaired.");
+    return;
+  }
+  data.streakRepairs -= 1;
+  data.streakRepairedDates.push(key);
+  try {
+    persistData();
+  } catch (error) {
+    data.streakRepairs += 1;
+    data.streakRepairedDates.pop();
+    console.error("Could not save your streak repair.", error);
+    showToast("Your streak repair could not be saved.");
+    return;
+  }
+  renderAll();
+  showToast("Streak repair applied.");
 }
 
 function getBadgeLevel(questionCount) {
@@ -320,6 +534,71 @@ function normaliseWrittenAnswer(value) {
   return words.map((word) => canonicalWords[word] || word).join(" ");
 }
 
+function parseColumnMathPrompt(prompt) {
+  const match = /^COLUMN:([+-])\|([0-9]+(?:,[0-9]{3})*)\|([0-9]+(?:,[0-9]{3})*)$/.exec(prompt);
+  if (!match) return null;
+  return {
+    operation: match[1],
+    left: match[2],
+    right: match[3],
+  };
+}
+
+function isColumnMathAnswerValid(prompt, answer) {
+  const parsed = parseColumnMathPrompt(prompt);
+  if (!parsed) return false;
+  const left = BigInt(parsed.left.replaceAll(",", ""));
+  const right = BigInt(parsed.right.replaceAll(",", ""));
+  const expected = parsed.operation === "+" ? left + right : left - right;
+  const supplied = answer.trim().replaceAll(",", "").replace(/\s+/g, "");
+  return /^-?\d+$/.test(supplied) && BigInt(supplied) === expected;
+}
+
+function renderColumnMathPrompt(question) {
+  const parsed = parseColumnMathPrompt(question.prompt);
+  if (!parsed) return "";
+  const answer = question.answer.trim();
+  const isNegative = answer.startsWith("-");
+  const answerDigits = answer.replace(/[,\s]/g, "").replace(/^-/, "");
+  const signInput = isNegative
+    ? `<input class="math-answer-input math-sign-input" type="text" inputmode="text" maxlength="1" aria-label="Answer sign" autocomplete="off" />`
+    : "";
+  const digitInputs = [...answerDigits].map((_, index) =>
+    `<input class="math-answer-input math-digit-input" type="text" inputmode="numeric" maxlength="1" aria-label="Answer digit ${index + 1}" autocomplete="off" />`
+  ).join("");
+
+  return `<div class="column-math" aria-label="Column arithmetic question">
+    <span class="column-number">${escapeHtml(parsed.left)}</span>
+    <span class="column-number"><span class="column-operation">${parsed.operation}</span>${escapeHtml(parsed.right)}</span>
+    <span class="column-line" aria-hidden="true"></span>
+    <span class="column-answer">${signInput}${digitInputs}</span>
+  </div>`;
+}
+
+function renderMathPrompt(question) {
+  if (parseColumnMathPrompt(question.prompt)) {
+    return renderColumnMathPrompt(question);
+  }
+  const prompt = question.prompt;
+  const parts = prompt.split("_____");
+  return parts.map((part, index) => {
+    const input = index < parts.length - 1
+      ? `<input class="math-answer-input" type="text" inputmode="decimal" aria-label="Answer for blank ${index + 1}" autocomplete="off" />`
+      : "";
+    return `${escapeHtml(part)}${input}`;
+  }).join("");
+}
+
+function getMathAnswerResponse(questionCard) {
+  const digitInputs = [...questionCard.querySelectorAll(".math-digit-input")];
+  if (digitInputs.length) {
+    const signInput = questionCard.querySelector(".math-sign-input");
+    return `${signInput ? signInput.value.trim() : ""}${digitInputs.map((input) => input.value.trim()).join("")}`;
+  }
+  const answerInput = questionCard.querySelector("#written-answer");
+  return answerInput ? answerInput.value.trim() : "";
+}
+
 function isWrittenAnswerCorrect(question, answer) {
   const acceptedAnswers = Array.isArray(question.acceptedAnswers) ? question.acceptedAnswers : [];
   return [question.answer, ...acceptedAnswers]
@@ -330,6 +609,16 @@ function renderBadgeIcon(level) {
   return level
     ? `<span class="badge-gem badge-level-${level}" aria-hidden="true">${BADGE_GEM_SVG}</span>`
     : '<span class="badge-gem-empty" aria-hidden="true"></span>';
+}
+
+function renderStreakMark(key) {
+  if (data.streakRepairedDates.includes(key)) {
+    return `<span class="streak-mark streak-repair-mark" title="Streak repair used" aria-label="Streak repair used">${STREAK_REPAIR_SVG}</span>`;
+  }
+  if (data.streakFreezeDates.includes(key)) {
+    return `<span class="streak-mark streak-freeze-mark" title="Streak freeze used" aria-label="Streak freeze used">${STREAK_FREEZE_SVG}</span>`;
+  }
+  return "";
 }
 
 function recordAnsweredQuestion(index) {
@@ -403,6 +692,17 @@ function validateQuestions(questions, selectedTypes, count) {
       }
     } else if (!Array.isArray(question.options) || question.options.length !== 0 || question.correctIndex !== 0) {
       throw new Error("The question service returned invalid options for a non-choice question. Please try again.");
+    }
+
+    if (question.type === "Math practice") {
+      const columnPrompt = parseColumnMathPrompt(question.prompt);
+      const blankCount = question.prompt.split("_____").length - 1;
+      if (
+        (!columnPrompt && (blankCount < 1 || blankCount > 4)) ||
+        (columnPrompt && !isColumnMathAnswerValid(question.prompt, question.answer))
+      ) {
+        throw new Error("The question service returned a math question with invalid blank boxes. Please try again.");
+      }
     }
 
     if (CHOICE_TYPES.includes(question.type)) {
@@ -486,7 +786,8 @@ async function requestQuestions(requestData) {
       ? result.error
       : `Question generation failed with status ${response.status}.`);
   }
-  return validateQuestions(result.questions, requestData.types, requestData.count);
+  const effectiveTypes = result.mathTopic ? ["Math practice"] : requestData.types;
+  return validateQuestions(result.questions, effectiveTypes, requestData.count);
 }
 
 async function requestAnswerCheck(question, answer) {
@@ -619,6 +920,12 @@ function renderQuestion() {
         </button>
       `).join("")}
     </div>`;
+  } else if (question.type === "Math practice") {
+    answerMarkup = `
+      <div class="math-answer-actions">
+        <button class="primary-button" id="check-answer" type="button">Check answer <span>→</span></button>
+      </div>
+    `;
   } else {
     const placeholder = question.type === "Fill in the blank" ? "Type your answer here…" : "Write what you remember…";
     answerMarkup = `
@@ -631,7 +938,9 @@ function renderQuestion() {
 
   questionCard.innerHTML = `
     <div class="question-meta"><span class="question-type-badge">${escapeHtml(question.type)}</span><span>Question ${questionIndex}</span></div>
-    <p class="question-prompt">${escapeHtml(question.prompt)}</p>
+    ${question.type === "Math practice"
+      ? `<div class="question-prompt math-equation">${renderMathPrompt(question)}</div>`
+      : `<p class="question-prompt">${escapeHtml(question.prompt)}</p>`}
     ${answerMarkup}
     <div class="question-help">
       <button class="hint-button" id="use-hint" type="button">💡 Use a hint</button>
@@ -659,14 +968,21 @@ function renderQuestion() {
   if (checkButton) {
     checkButton.addEventListener("click", async () => {
       if (answered.has(currentQuestion)) return;
+      const answerInputs = [...questionCard.querySelectorAll(".math-answer-input")];
       const answerInput = questionCard.querySelector("#written-answer");
-      const response = answerInput.value.trim();
+      const response = getMathAnswerResponse(questionCard);
       if (!response) {
         showToast("Write an answer before checking it.");
-        answerInput.focus();
+        (answerInputs[0] || answerInput).focus();
         return;
       }
-      answerInput.disabled = true;
+      if (answerInputs.some((input) => !input.value.trim())) {
+        showToast("Fill in every answer box.");
+        answerInputs.find((input) => !input.value.trim())?.focus();
+        return;
+      }
+      answerInputs.forEach((input) => { input.disabled = true; });
+      if (answerInput) answerInput.disabled = true;
       checkButton.disabled = true;
       let correct;
       try {
@@ -677,9 +993,10 @@ function renderQuestion() {
           correct = true;
         } else {
           showToast("Could not check your answer. Please try again.");
-          answerInput.disabled = false;
+          answerInputs.forEach((input) => { input.disabled = false; });
+          if (answerInput) answerInput.disabled = false;
           checkButton.disabled = false;
-          answerInput.focus();
+          (answerInputs[0] || answerInput).focus();
           return;
         }
       }
@@ -687,10 +1004,23 @@ function renderQuestion() {
     });
   }
 
+  const digitInputs = [...questionCard.querySelectorAll(".math-digit-input")];
+  digitInputs.forEach((input, index) => {
+    input.addEventListener("input", () => {
+      input.value = input.value.replace(/\D/g, "").slice(-1);
+      if (input.value && digitInputs[index + 1]) digitInputs[index + 1].focus();
+    });
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Backspace" && !input.value && digitInputs[index - 1]) {
+        digitInputs[index - 1].focus();
+      }
+    });
+  });
+
   questionCard.querySelector("#use-hint").addEventListener("click", (event) => {
     if (answered.has(currentQuestion) || sessionState.hintedQuestions.has(currentQuestion)) return;
     if (data.hints <= 0) {
-      showToast("You’re out of hints. The shop is coming soon.");
+      showResourceShopDialog("hints");
       return;
     }
 
@@ -725,7 +1055,7 @@ function renderQuestion() {
 function startSession(set) {
   updateHeartRegeneration();
   if (data.hearts <= 0) {
-    showToast("You’re out of hearts. The shop is coming soon.");
+    outOfHeartsDialog.showModal();
     return;
   }
   activeSet = structuredClone(set);
@@ -751,8 +1081,9 @@ async function createStudySet(event) {
   event.preventDefault();
   updateHeartRegeneration();
   if (data.hearts <= 0) {
-    formError.textContent = "You’re out of hearts. The shop is coming soon.";
-    showToast("You’re out of hearts. The shop is coming soon.");
+    formError.textContent = "You’re out of hearts. Visit the shop to buy more.";
+    showToast("You’re out of hearts. Visit the shop to buy more.");
+    outOfHeartsDialog.showModal();
     return;
   }
   const topic = topicInput.value.trim();
@@ -957,7 +1288,7 @@ function renderWeekStrip() {
     const count = Number(data.dailyQuestions[key]) || 0;
     const level = getBadgeLevel(count);
     const isToday = key === getDateKey(today);
-    return `<div class="week-day ${isToday ? "is-today" : ""}"><span>${formatDate(date, { weekday: "short" })}</span><strong class="week-date">${date.getDate()}</strong>${renderBadgeIcon(level)}<small>${count ? `${count} ${count === 1 ? "Q" : "Qs"}` : ""}</small></div>`;
+    return `<div class="week-day ${isToday ? "is-today" : ""}"><span>${formatDate(date, { weekday: "short" })}</span><strong class="week-date">${date.getDate()}</strong>${renderBadgeIcon(level)}<small>${count ? `${count} ${count === 1 ? "Q" : "Qs"}` : ""}</small>${renderStreakMark(key)}</div>`;
   }).join("");
 }
 
@@ -976,15 +1307,31 @@ function renderCalendar() {
     const key = getDateKey(date);
     const count = Number(data.dailyQuestions[key]) || 0;
     const level = getBadgeLevel(count);
-    const label = `${formatDate(date, { weekday: "long", day: "numeric", month: "long" })}: ${count} ${count === 1 ? "question" : "questions"} answered`;
-    return `<div class="calendar-day ${inMonth ? "" : "outside-month"} ${key === today ? "is-today" : ""}" role="gridcell" aria-label="${label}" title="${label}">
-      <span class="calendar-date">${date.getDate()}</span>${renderBadgeIcon(level)}${count ? `<small>${count} ${count === 1 ? "Q" : "Qs"}</small>` : '<span class="calendar-count-empty" aria-hidden="true"></span>'}
+    const repairable = isRepairableDate(key);
+    const repaired = data.streakRepairedDates.includes(key);
+    const frozen = data.streakFreezeDates.includes(key);
+    const markText = repaired ? " Streak repair used." : frozen ? " Streak freeze used." : "";
+    const label = `${formatDate(date, { weekday: "long", day: "numeric", month: "long" })}: ${count} ${count === 1 ? "question" : "questions"} answered.${markText}`;
+    return `<div class="calendar-day ${inMonth ? "" : "outside-month"} ${key === today ? "is-today" : ""} ${repairable ? "repairable" : ""} ${repaired ? "streak-repaired" : ""} ${frozen ? "streak-frozen" : ""}" role="gridcell" aria-label="${label}" title="${label}">
+      <span class="calendar-date">${date.getDate()}</span>${renderBadgeIcon(level)}${count ? `<small>${count} ${count === 1 ? "Q" : "Qs"}</small>` : '<span class="calendar-count-empty" aria-hidden="true"></span>'}${renderStreakMark(key)}${repairable ? `<button class="calendar-repair" type="button" data-repair-date="${key}" aria-label="Repair streak for ${formatDate(date)}">Repair</button>` : ""}
     </div>`;
   }).join("");
   document.querySelector("#calendar-days").innerHTML = days;
   document.querySelector("#next-month").disabled =
     year === new Date().getFullYear() && month === new Date().getMonth();
 }
+
+document.querySelector("#calendar-days").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-repair-date]");
+  if (!button) return;
+  const key = button.dataset.repairDate;
+  showActionConfirmation({
+    title: "Repair this streak day?",
+    copy: `This uses one streak repair to restore ${formatDate(dateFromKey(key))}.`,
+    confirmLabel: "Apply repair",
+    action: () => applyStreakRepair(key),
+  });
+});
 
 function renderLegend() {
   const labels = BADGE_NAMES.map((name, index) => {
@@ -1068,17 +1415,33 @@ function renderAll() {
   renderHome();
   renderHistory(document.querySelector("#history-list"), data.history.slice(0, 8), "Finish a study set and it’ll appear here.");
   renderResources();
+  renderShop();
 }
 
 function openSettings() {
   document.querySelector("#default-year").value = data.settings.defaultYearLevel;
   document.querySelector("#default-difficulty").value = data.settings.defaultDifficulty;
+  document.querySelector("#theme-select").value = data.settings.theme;
   settingsDialog.showModal();
 }
 
+function showDarkThemePrompt() {
+  settingsDialog.close();
+  document.querySelector("#dark-theme-dialog").showModal();
+}
+
 function updateSettings() {
+  const themeSelect = document.querySelector("#theme-select");
+  if (themeSelect.value === "dark" && !data.darkThemeUnlocked) {
+    themeSelect.value = data.settings.theme;
+    showDarkThemePrompt();
+    return;
+  }
+
   data.settings.defaultYearLevel = document.querySelector("#default-year").value;
   data.settings.defaultDifficulty = document.querySelector("#default-difficulty").value;
+  data.settings.theme = themeSelect.value;
+  applyTheme(data.settings.theme);
   document.querySelector("#year-level").value = data.settings.defaultYearLevel;
   document.querySelector("#difficulty").value = data.settings.defaultDifficulty;
   try {
@@ -1086,6 +1449,34 @@ function updateSettings() {
   } catch (error) {
     console.error("Could not save your settings.", error);
     showToast("Your settings could not be saved on this device.");
+  }
+}
+
+function resetEntireApp() {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(LEGACY_SAVED_KEY);
+    localStorage.removeItem(DECK_BACKFILL_KEY);
+    data = createEmptyData();
+    persistData();
+    activeSet = null;
+    sessionState = null;
+    currentQuestion = 0;
+    answered = new Set();
+    calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    applyTheme("light");
+    document.querySelector("#year-level").value = data.settings.defaultYearLevel;
+    document.querySelector("#difficulty").value = data.settings.defaultDifficulty;
+    document.querySelector("#theme-select").value = "light";
+    sessionPanel.classList.add("hidden");
+    settingsDialog.close();
+    resetAppDialog.close();
+    renderAll();
+    showPage("home");
+    showToast("The app has been reset.");
+  } catch (error) {
+    console.error("Could not reset the app.", error);
+    showToast("The app could not be reset.");
   }
 }
 
@@ -1117,6 +1508,61 @@ document.querySelector("#end-quiz-from-hearts").addEventListener("click", () => 
   outOfHeartsDialog.close();
   finishSession();
 });
+document.querySelector("#buy-hearts-from-dialog").addEventListener("click", () => {
+  if (sessionState) sessionState.endedForHearts = false;
+  outOfHeartsDialog.close();
+  showPage("shop");
+});
+document.querySelector("#visit-resource-shop").addEventListener("click", () => {
+  resourceShopDialog.close();
+  showPage("shop");
+});
+document.querySelector("#decline-resource-shop").addEventListener("click", () => {
+  resourceShopDialog.close();
+});
+document.querySelector("#shop-page").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-buy]");
+  if (!button) return;
+  const resource = button.dataset.buy;
+  const quantity = button.dataset.quantity === "refill"
+    ? "refill"
+    : Number(button.dataset.quantity);
+  const cost = SHOP_PACKS[resource][quantity];
+  const resourceName = {
+    hints: "hints",
+    hearts: "hearts",
+    streakFreezes: quantity === 1 ? "streak freeze" : "streak freezes",
+    streakRepairs: quantity === 1 ? "streak repair" : "streak repairs",
+    darkTheme: "dark theme",
+  }[resource];
+  const purchaseName = resource === "darkTheme"
+    ? "dark theme"
+    : quantity === "refill"
+      ? "full heart refill"
+      : `${quantity} ${resourceName}`;
+  const purchaseCopy = resource === "darkTheme"
+    ? "This will use 25 tokens and unlock Dark theme in Settings."
+    : quantity === "refill"
+    ? `This will use ${cost} tokens and refill your hearts to ${MAX_HEARTS}.`
+    : `This will use ${cost} tokens and add ${quantity} ${resourceName} to your balance.`;
+  showActionConfirmation({
+    title: `Buy ${purchaseName}?`,
+    copy: purchaseCopy,
+    confirmLabel: `Buy for ${cost} tokens`,
+    action: () => purchaseResource(resource, quantity),
+  });
+});
+document.querySelector("#back-to-quiz").addEventListener("click", () => showPage("quiz"));
+document.querySelector("#cancel-action-confirm").addEventListener("click", () => {
+  pendingConfirmationAction = null;
+  actionConfirmDialog.close();
+});
+document.querySelector("#confirm-action").addEventListener("click", () => {
+  const action = pendingConfirmationAction;
+  pendingConfirmationAction = null;
+  actionConfirmDialog.close();
+  if (action) action();
+});
 outOfHeartsDialog.addEventListener("cancel", (event) => {
   event.preventDefault();
   outOfHeartsDialog.close();
@@ -1131,8 +1577,16 @@ document.querySelector("#print-button").addEventListener("click", () => {
   if (activeSet) printSet(activeSet);
 });
 document.querySelector("#close-session").addEventListener("click", () => {
-  sessionPanel.classList.add("hidden");
-  showPage("home");
+  showActionConfirmation({
+    title: "Leave this quiz?",
+    copy: "Your current quiz progress will be lost.",
+    confirmLabel: "Leave quiz",
+    danger: true,
+    action: () => {
+      sessionPanel.classList.add("hidden");
+      showPage("home");
+    },
+  });
 });
 document.querySelector("#result-remix").addEventListener("click", () => {
   if (activeSet) setFormFromSavedSet(activeSet);
@@ -1146,17 +1600,25 @@ document.querySelector("#set-list").addEventListener("click", (event) => {
   if (button.dataset.action === "print" && set.questions.length) printSet(set);
   if (button.dataset.action === "remix") setFormFromSavedSet(set);
   if (button.dataset.action === "delete") {
-    const previousSets = data.savedSets;
-    data.savedSets = data.savedSets.filter((savedSet) => savedSet.id !== set.id);
-    try {
-      persistData();
-      renderAll();
-      showToast("Set removed from your library.");
-    } catch (error) {
-      data.savedSets = previousSets;
-      console.error("Could not remove the saved set.", error);
-      showToast("This set could not be removed.");
-    }
+    showActionConfirmation({
+      title: "Remove this set?",
+      copy: `“${set.topic}” will be removed from My sets. This can’t be undone.`,
+      confirmLabel: "Remove set",
+      danger: true,
+      action: () => {
+        const previousSets = data.savedSets;
+        data.savedSets = data.savedSets.filter((savedSet) => savedSet.id !== set.id);
+        try {
+          persistData();
+          renderAll();
+          showToast("Set removed from your library.");
+        } catch (error) {
+          data.savedSets = previousSets;
+          console.error("Could not remove the saved set.", error);
+          showToast("This set could not be removed.");
+        }
+      },
+    });
   }
 });
 document.querySelector("#home-recent").addEventListener("click", (event) => {
@@ -1177,9 +1639,30 @@ document.querySelector("#open-settings-mobile").addEventListener("click", openSe
 document.querySelector("#open-update-log").addEventListener("click", () => updateLogDialog.showModal());
 document.querySelector("#default-year").addEventListener("change", updateSettings);
 document.querySelector("#default-difficulty").addEventListener("change", updateSettings);
+document.querySelector("#theme-select").addEventListener("change", updateSettings);
+document.querySelector("#visit-dark-theme-shop").addEventListener("click", () => {
+  document.querySelector("#dark-theme-dialog").close();
+  showPage("shop");
+  window.setTimeout(() => {
+    document.querySelector("#dark-theme-card").scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+  }, 0);
+});
+document.querySelector("#decline-dark-theme-shop").addEventListener("click", () => {
+  document.querySelector("#dark-theme-dialog").close();
+});
 document.querySelector("#clear-data").addEventListener("click", () => {
   confirmDialog.showModal();
 });
+document.querySelector("#reset-app").addEventListener("click", () => {
+  resetAppDialog.showModal();
+});
+document.querySelector("#cancel-reset-app").addEventListener("click", () => {
+  resetAppDialog.close();
+});
+document.querySelector("#confirm-reset-app").addEventListener("click", resetEntireApp);
 document.querySelector("#close-print").addEventListener("click", () => document.querySelector("#print-dialog").close());
 document.querySelector("#cancel-print").addEventListener("click", () => document.querySelector("#print-dialog").close());
 document.querySelector("#start-print").addEventListener("click", () => window.print());
@@ -1222,6 +1705,15 @@ try {
 document.querySelector("#year-level").value = data.settings.defaultYearLevel;
 document.querySelector("#difficulty").value = data.settings.defaultDifficulty;
 renderLegend();
+applyTheme(data.settings.theme);
+if (applyAutomaticStreakFreezes()) {
+  try {
+    persistData();
+  } catch (error) {
+    console.error("Could not save automatic streak freezes.", error);
+    showToast("A streak freeze was applied, but it could not be saved.");
+  }
+}
 renderAll();
 backfillSavedDecks();
 const initialPage = window.location.hash.slice(1);
