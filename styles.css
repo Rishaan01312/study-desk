@@ -2302,6 +2302,7 @@ html[data-theme="dark"] .calendar-repair {
 
 html[data-theme="dark"] .nav-link:hover,
 html[data-theme="dark"] .nav-link.active,
+html[data-theme="dark"] .settings-link:hover,
 html[data-theme="dark"] .answer-option:not(:disabled):hover,
 html[data-theme="dark"] .shop-pack:not(:disabled):hover,
 html[data-theme="dark"] .shop-balance,
@@ -2312,6 +2313,40 @@ html[data-theme="dark"] .hint-feedback,
 html[data-theme="dark"] .badge-progress-panel {
   background: #332b40;
   color: var(--ink);
+}
+
+html[data-theme="dark"] .nav-link:hover,
+html[data-theme="dark"] .settings-link:hover {
+  border-color: #766593;
+  background: #3d334a;
+  color: #f5eff8;
+}
+
+html[data-theme="dark"] .nav-link:hover *,
+html[data-theme="dark"] .nav-link.active *,
+html[data-theme="dark"] .settings-link:hover * {
+  color: #f5eff8;
+}
+
+html[data-theme="dark"] .nav-count {
+  border: 1px solid var(--line);
+  background: #30293a;
+  color: #f5eff8;
+}
+
+html[data-theme="dark"] .nav-link:hover .nav-count,
+html[data-theme="dark"] .nav-link.active .nav-count {
+  border-color: #766593;
+  background: #4a3f5d;
+  color: #f5eff8;
+}
+
+html[data-theme="dark"] button:focus-visible,
+html[data-theme="dark"] input:focus-visible,
+html[data-theme="dark"] select:focus-visible,
+html[data-theme="dark"] textarea:focus-visible {
+  outline: 2px solid #b99aff;
+  outline-offset: 2px;
 }
 
 html[data-theme="dark"] .shop-pack:disabled {
@@ -2419,6 +2454,42 @@ html[data-theme="dark"] .icon-button:hover {
   border-color: #766593;
   background: #3d334a;
   color: var(--ink);
+}
+
+html[data-theme="dark"] .print-dialog {
+  border-color: var(--line);
+  background: #241f2d;
+  color: var(--ink);
+  box-shadow: 0 20px 70px rgb(4 3 7 / 68%);
+}
+
+html[data-theme="dark"] .print-preview-actions,
+html[data-theme="dark"] .print-actions {
+  border-color: var(--line);
+  background: #241f2d;
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .print-content {
+  background: #241f2d;
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .print-heading h1,
+html[data-theme="dark"] .print-content .question h2,
+html[data-theme="dark"] .print-content .answer-key h2 {
+  color: #c7b4ff;
+}
+
+html[data-theme="dark"] .print-heading p,
+html[data-theme="dark"] .print-content li,
+html[data-theme="dark"] .print-content p {
+  color: #c0b6cd;
+}
+
+html[data-theme="dark"] .print-content .question,
+html[data-theme="dark"] .print-content .answer-key {
+  border-color: var(--line);
 }
 
 html[data-theme="dark"] .shop-card-icon {
@@ -3047,4 +3118,91 @@ html[data-theme="dark"] .result-review small {
     width: 25px;
     height: 25px;
   }
+}
+html[data-theme="dark"] .update-log-list > li {
+  border-color: var(--line);
+  background: #30293a;
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .update-log-list time {
+  background: #3a3050;
+  color: #d7c7ff;
+}
+
+html[data-theme="dark"] .update-log-list h3 {
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .update-log-list ul {
+  color: var(--muted);
+}
+
+.account-lock-screen[hidden] {
+  display: none;
+}
+
+.account-lock-screen {
+  position: fixed;
+  z-index: 10000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 24px;
+  background: rgb(17 14 24 / 94%);
+  color: #f5eff8;
+}
+
+.account-lock-card {
+  width: min(540px, 100%);
+  padding: clamp(24px, 5vw, 42px);
+  border: 1px solid #554663;
+  border-radius: 18px;
+  background: #241f2d;
+  box-shadow: 0 24px 80px rgb(0 0 0 / 45%);
+}
+
+.account-lock-icon {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 20px;
+  place-items: center;
+  border-radius: 15px;
+  background: #3a3050;
+  font-size: 25px;
+}
+
+.account-lock-card h1 {
+  margin: 7px 0 14px;
+  color: #f5eff8;
+  font-size: clamp(26px, 5vw, 34px);
+}
+
+.account-lock-card p {
+  color: #c9c0d3;
+  line-height: 1.65;
+}
+
+.account-lock-card .eyebrow {
+  color: #c7b4ff;
+}
+
+.account-lock-next {
+  margin-top: 20px;
+  font-weight: 700;
+}
+
+.account-lock-appeal {
+  margin-top: 7px;
+  text-decoration: none;
+}
+
+.account-lock-link-pending {
+  font-size: 13px;
+}
+
+html[data-theme="dark"] .account-lock-card {
+  border-color: #554663;
 }

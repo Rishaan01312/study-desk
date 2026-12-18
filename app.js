@@ -13,8 +13,8 @@ const outOfHeartsDialog = document.querySelector("#out-of-hearts-dialog");
 const resourceShopDialog = document.querySelector("#resource-shop-dialog");
 
 const QUESTION_API_URL = window.STUDY_QUESTION_API || "";
-const ANSWER_API_URL = window.STUDY_ANSWER_API ||
-  QUESTION_API_URL.replace(/\/api\/questions\/?$/, "/api/check-answer");
+const API_BASE_URL = QUESTION_API_URL.replace(/\/api\/questions\/?$/, "");
+const APPEAL_FORM_URL = window.STUDY_APPEAL_FORM_URL || "";
 const LOG_DECKS_API_URL = QUESTION_API_URL.replace(/\/api\/questions\/?$/, "/api/log-decks");
 const STORAGE_KEY = "study-desk-data-v2";
 const LEGACY_SAVED_KEY = "studyroom-saved-sets";
@@ -64,8 +64,11 @@ let toastTimeout;
 let pendingConfirmationAction = null;
 let calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 
-function createEmptyData() {
+function createEmptyData(walletId = createId()) {
   return {
+    walletId,
+    walletLocked: false,
+    walletLockReason: "",
     savedSets: [],
     history: [],
     dailyQuestions: {},
@@ -115,6 +118,9 @@ function readStudyData() {
   return {
     ...createEmptyData(),
     ...parsed,
+    walletId: typeof parsed.walletId === "string" && /^[a-zA-Z0-9-]{16,80}$/.test(parsed.walletId)
+      ? parsed.walletId
+      : createId(),
     savedSets: Array.isArray(parsed.savedSets) ? parsed.savedSets : [],
     history: Array.isArray(parsed.history) ? parsed.history : [],
     tokens: Number.isSafeInteger(parsed.tokens) && parsed.tokens >= 0 ? parsed.tokens : 0,
@@ -305,47 +311,24 @@ function renderShop() {
   });
 }
 
-function purchaseResource(resource, quantity) {
+async function purchaseResource(resource, quantity) {
   const cost = SHOP_PACKS[resource]?.[quantity];
   if (!cost) return;
-  if (resource === "hearts" && data.hearts >= MAX_HEARTS) {
-    showToast("Your hearts are already full.");
-    return;
-  }
-  if (data.tokens < cost) {
-    showToast("You don’t have enough tokens for that pack.");
-    return;
-  }
-  const previous = {
-    tokens: data.tokens,
-    hints: data.hints,
-    hearts: data.hearts,
-    streakFreezes: data.streakFreezes,
-    streakRepairs: data.streakRepairs,
-    darkThemeUnlocked: data.darkThemeUnlocked,
-  };
-  data.tokens -= cost;
-  if (resource === "hints") data.hints += quantity;
-  if (resource === "hearts" && quantity === "refill") data.hearts = MAX_HEARTS;
-  if (resource === "hearts" && quantity !== "refill") data.hearts = Math.min(MAX_HEARTS, data.hearts + quantity);
-  if (resource === "streakFreezes") data.streakFreezes += quantity;
-  if (resource === "streakRepairs") data.streakRepairs += quantity;
-  if (resource === "darkTheme") data.darkThemeUnlocked = true;
+  let wallet;
   try {
-    persistData();
+    wallet = await apiPost("/api/purchase", { walletId: data.walletId, resource, quantity });
   } catch (error) {
-    data.tokens = previous.tokens;
-    data.hints = previous.hints;
-    data.hearts = previous.hearts;
-    data.streakFreezes = previous.streakFreezes;
-    data.streakRepairs = previous.streakRepairs;
-    data.darkThemeUnlocked = previous.darkThemeUnlocked;
-    console.error("Could not save your shop purchase.", error);
-    showToast("Your purchase could not be saved.");
-    renderResources();
-    renderShop();
+    console.error("Secure shop purchase failed.", error);
+    showToast(error.message || "Your purchase could not be verified.");
     return;
   }
+  data.tokens = wallet.tokens;
+  data.hints = wallet.hints;
+  data.hearts = wallet.hearts;
+  data.streakFreezes = wallet.streakFreezes;
+  data.streakRepairs = wallet.streakRepairs;
+  data.darkThemeUnlocked = wallet.darkThemeUnlocked;
+  persistData();
   renderResources();
   renderShop();
   if (quantity === "refill") {
@@ -384,8 +367,94 @@ function showResourceShopDialog(resource) {
   resourceShopDialog.showModal();
 }
 
-function awardToken() {
-  data.tokens += 1;
+async function apiPost(path, body) {
+  if (!API_BASE_URL) throw new Error("The secure token service is not configured.");
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (result.locked === true || response.status === 423) {
+    data.walletLocked = true;
+    data.walletLockReason = result.reason || result.error || "This wallet is locked pending an appeal review.";
+    renderAccountLock();
+    persistData();
+  }
+  if (!response.ok) throw new Error(result.error || `Request failed with status ${response.status}.`);
+  return result;
+}
+
+function renderAccountLock() {
+  const screen = document.querySelector("#account-lock-screen");
+  if (!screen || !data) return;
+  screen.hidden = !data.walletLocked;
+  document.body.classList.toggle("wallet-locked", data.walletLocked);
+  document.querySelector(".app-shell")?.toggleAttribute("inert", data.walletLocked);
+  document.querySelector(".mobile-nav")?.toggleAttribute("inert", data.walletLocked);
+  const link = document.querySelector("#account-lock-appeal");
+  const pending = document.querySelector("#account-lock-link-pending");
+  const copy = document.querySelector("#account-lock-copy");
+  const walletId = document.querySelector("#account-lock-wallet-id");
+  if (copy) copy.textContent = data.walletLockReason
+    ? `${data.walletLockReason} Quiz rewards and shop access are paused while this is reviewed.`
+    : "A saved question set no longer matches its secure copy. Quiz rewards and shop access are paused while this is reviewed.";
+  if (walletId) walletId.textContent = data.walletId;
+  if (link) {
+    link.href = APPEAL_FORM_URL;
+    link.hidden = !APPEAL_FORM_URL;
+  }
+  if (pending) pending.hidden = Boolean(APPEAL_FORM_URL);
+}
+
+async function registerSavedSets(sets) {
+  const validSets = sets.filter((set) => Array.isArray(set.questions) && set.questions.length > 0);
+  for (const set of validSets) {
+    if (!set.id) set.id = createId();
+    if (!set.setId) set.setId = set.id;
+  }
+  if (!validSets.length) return;
+  const result = await apiPost("/api/library/register", {
+    walletId: data.walletId,
+    sets: validSets.map((set) => ({ id: set.id, setId: set.setId, questions: set.questions })),
+  });
+  const registered = new Map((result.sets || []).map((set) => [set.id, set.setId]));
+  validSets.forEach((set) => { set.setId = registered.get(set.id) || set.setId; });
+  persistData();
+}
+
+async function syncWallet() {
+  let result = await apiPost("/api/wallet", { walletId: data.walletId });
+  if (result.locked) {
+    data.walletLocked = true;
+    data.walletLockReason = result.lockReason || "This wallet is locked pending an appeal review.";
+    persistData();
+    renderAccountLock();
+    return;
+  }
+  try {
+    await registerSavedSets(data.savedSets);
+  } catch (error) {
+    if (data.walletLocked) return;
+    console.error("Some saved sets could not be registered for secure rewards.", error);
+  }
+  result = await apiPost("/api/wallet", { walletId: data.walletId });
+  if (result.locked) {
+    data.walletLocked = true;
+    data.walletLockReason = result.lockReason || "This wallet is locked pending an appeal review.";
+    persistData();
+    renderAccountLock();
+    return;
+  }
+  if (!Number.isSafeInteger(result.tokens) || result.tokens < 0) {
+    throw new Error("The secure token service returned an invalid balance.");
+  }
+  data.tokens = result.tokens;
+  data.walletLocked = false;
+  data.walletLockReason = "";
+  persistData();
+  renderAccountLock();
+  renderAll();
 }
 
 function showPage(page) {
@@ -757,7 +826,7 @@ async function requestQuestions(requestData) {
     response = await fetch(QUESTION_API_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(requestData),
+      body: JSON.stringify({ ...requestData, walletId: data.walletId }),
       signal: controller.signal,
     });
   } catch (error) {
@@ -787,51 +856,10 @@ async function requestQuestions(requestData) {
       : `Question generation failed with status ${response.status}.`);
   }
   const effectiveTypes = result.mathTopic ? ["Math practice"] : requestData.types;
-  return validateQuestions(result.questions, effectiveTypes, requestData.count);
-}
-
-async function requestAnswerCheck(question, answer) {
-  if (!ANSWER_API_URL) {
-    throw new Error("Answer checking is not set up yet.");
-  }
-
-  const controller = new AbortController();
-  const timeoutId = window.setTimeout(() => controller.abort(), 30000);
-  let response;
-  try {
-    response = await fetch(ANSWER_API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question, answer }),
-      signal: controller.signal,
-    });
-  } catch (error) {
-    if (error.name === "AbortError") {
-      throw new Error("Answer checking took too long. Please try again.");
-    }
-    throw new Error("Could not reach the answer-checking service.");
-  } finally {
-    window.clearTimeout(timeoutId);
-  }
-
-  let result;
-  try {
-    result = await response.json();
-  } catch {
-    throw new Error("The answer-checking service returned an unreadable response.");
-  }
-  if (!result || typeof result !== "object" || Array.isArray(result)) {
-    throw new Error("The answer-checking service returned an invalid response.");
-  }
-  if (!response.ok) {
-    throw new Error(typeof result.error === "string" && result.error
-      ? result.error
-      : `Answer checking failed with status ${response.status}.`);
-  }
-  if (typeof result.correct !== "boolean") {
-    throw new Error("The answer-checking service returned an invalid response.");
-  }
-  return result.correct;
+  return {
+    questions: validateQuestions(result.questions, effectiveTypes, requestData.count),
+    setId: typeof result.setId === "string" ? result.setId : null,
+  };
 }
 
 async function backfillSavedDecks() {
@@ -882,12 +910,38 @@ function updateProgress() {
     currentQuestion === total - 1 ? "Finish set <span>→</span>" : "Next question <span>→</span>";
 }
 
-function submitQuestionAnswer(question, correct) {
-  if (answered.has(currentQuestion)) return;
+async function submitQuestionAnswer(question, answer, localCorrect) {
+  if (answered.has(currentQuestion) || sessionState.answerPending) return;
+  sessionState.answerPending = true;
+  let correct = localCorrect;
+  let awarded = false;
+  try {
+    if (sessionState.attemptId) {
+      const result = await apiPost("/api/quiz/answer", {
+        walletId: data.walletId,
+        attemptId: sessionState.attemptId,
+        index: currentQuestion,
+        answer,
+      });
+      if (typeof result.correct !== "boolean" || !Number.isSafeInteger(result.tokens) || result.tokens < 0) {
+        throw new Error("The secure scoring service returned an invalid result.");
+      }
+      correct = result.correct;
+      awarded = result.awarded === true;
+      data.tokens = result.tokens;
+      persistData();
+    }
+  } catch (error) {
+    console.error("Secure answer scoring failed.", error);
+    sessionState.answerPending = false;
+    showToast(error.message || "Your answer could not be checked. Please try again.");
+    renderQuestion();
+    return;
+  }
+  sessionState.answerPending = false;
   sessionState.scoredCount += 1;
   if (correct) {
     sessionState.correctCount += 1;
-    awardToken();
   } else {
     sessionState.mistakes.push(question);
     spendHeart();
@@ -896,7 +950,7 @@ function submitQuestionAnswer(question, correct) {
 
   const feedback = questionCard.querySelector("#answer-feedback");
   feedback.className = `answer-feedback ${correct ? "answer-correct" : "answer-incorrect"}`;
-  feedback.innerHTML = `<strong>${correct ? "Correct! +1 token" : data.hearts ? "Not quite. One heart lost." : "Not quite. You ran out of hearts."}</strong><span>Answer: ${escapeHtml(question.answer)}</span>`;
+  feedback.innerHTML = `<strong>${correct ? awarded ? "Correct! +1 token" : "Correct!" : data.hearts ? "Not quite. One heart lost." : "Not quite. You ran out of hearts."}</strong><span>Answer: ${escapeHtml(question.answer)}</span>`;
   updateProgress();
 
   if (!correct && data.hearts === 0) {
@@ -904,6 +958,7 @@ function submitQuestionAnswer(question, correct) {
     document.querySelector("#next-question").disabled = true;
     outOfHeartsDialog.showModal();
   }
+  return correct;
 }
 
 function renderQuestion() {
@@ -950,17 +1005,20 @@ function renderQuestion() {
   `;
 
   questionCard.querySelectorAll(".answer-option").forEach((button) => {
-    button.addEventListener("click", () => {
+    button.addEventListener("click", async () => {
       if (answered.has(currentQuestion)) return;
       const selectedIndex = Number(button.dataset.option);
-      const correct = selectedIndex === question.correctIndex;
       questionCard.querySelectorAll(".answer-option").forEach((option, index) => {
         option.disabled = true;
-        if (index === question.correctIndex) option.classList.add("correct");
       });
       button.classList.add("selected");
-      if (!correct) button.classList.add("incorrect");
-      submitQuestionAnswer(question, correct);
+      const correct = await submitQuestionAnswer(question, question.options[selectedIndex], selectedIndex === question.correctIndex);
+      if (typeof correct === "boolean") {
+        questionCard.querySelectorAll(".answer-option").forEach((option, index) => {
+          if (index === question.correctIndex) option.classList.add("correct");
+        });
+        if (!correct) button.classList.add("incorrect");
+      }
     });
   });
 
@@ -984,23 +1042,10 @@ function renderQuestion() {
       answerInputs.forEach((input) => { input.disabled = true; });
       if (answerInput) answerInput.disabled = true;
       checkButton.disabled = true;
-      let correct;
-      try {
-        correct = await requestAnswerCheck(question, response);
-      } catch (error) {
-        console.error("Could not check the written answer.", error);
-        if (isWrittenAnswerCorrect(question, response)) {
-          correct = true;
-        } else {
-          showToast("Could not check your answer. Please try again.");
-          answerInputs.forEach((input) => { input.disabled = false; });
-          if (answerInput) answerInput.disabled = false;
-          checkButton.disabled = false;
-          (answerInputs[0] || answerInput).focus();
-          return;
-        }
-      }
-      submitQuestionAnswer(question, correct);
+      const localCorrect = question.type === "Math practice" && parseColumnMathPrompt(question.prompt)
+        ? isColumnMathAnswerValid(question.prompt, response)
+        : isWrittenAnswerCorrect(question, response);
+      await submitQuestionAnswer(question, response, localCorrect);
     });
   }
 
@@ -1052,13 +1097,34 @@ function renderQuestion() {
   renderResources();
 }
 
-function startSession(set) {
+async function startSession(set) {
+  if (data.walletLocked) { renderAccountLock(); return; }
   updateHeartRegeneration();
   if (data.hearts <= 0) {
     outOfHeartsDialog.showModal();
     return;
   }
   activeSet = structuredClone(set);
+  let attemptId = null;
+  try {
+    await registerSavedSets([activeSet]);
+  } catch (error) {
+    console.error("The saved set could not be securely verified.", error);
+    if (data.walletLocked) return;
+    showToast("This set can be practised, but it cannot earn secure tokens until it is verified.");
+  }
+  if (activeSet.setId) {
+    try {
+      const attempt = await apiPost("/api/quiz/start", { walletId: data.walletId, setId: activeSet.setId });
+      attemptId = attempt.attemptId;
+    } catch (error) {
+      console.error("Secure scoring could not start.", error);
+      if (data.walletLocked) return;
+      showToast("This set can still be practised, but token rewards are unavailable until the secure scoring service is online.");
+    }
+  } else {
+    showToast("This older set can be practised, but only newly generated sets earn secure tokens.");
+  }
   activeSet.questions.forEach((question) => {
     if (!CHOICE_TYPES.includes(question.type)) return;
     const answerIndex = getChoiceAnswerIndex(question.options, question.answer);
@@ -1066,7 +1132,7 @@ function startSession(set) {
   });
   currentQuestion = 0;
   answered = new Set();
-  sessionState = { correctCount: 0, scoredCount: 0, mistakes: [], completed: false, hintedQuestions: new Set(), endedForHearts: false };
+  sessionState = { attemptId, correctCount: 0, scoredCount: 0, mistakes: [], completed: false, hintedQuestions: new Set(), endedForHearts: false };
   document.querySelector("#session-title").textContent = `${activeSet.topic} practice`;
   const questionCount = activeSet.questions.length;
   document.querySelector("#session-subtitle").textContent =
@@ -1114,8 +1180,8 @@ async function createStudySet(event) {
   submitLabel.textContent = "Making your questions…";
 
   try {
-    const questions = await requestQuestions({ topic, yearLevel, difficulty, types, count });
-    const set = { id: createId(), topic, yearLevel, difficulty, types, count, questions, createdAt: new Date().toISOString() };
+    const generated = await requestQuestions({ topic, yearLevel, difficulty, types, count });
+    const set = { id: createId(), setId: generated.setId, topic, yearLevel, difficulty, types, count, questions: generated.questions, createdAt: new Date().toISOString() };
     data.savedSets.unshift({ ...structuredClone(set), savedAt: new Date().toISOString() });
     try {
       persistData();
@@ -1126,7 +1192,7 @@ async function createStudySet(event) {
       return;
     }
     renderAll();
-    startSession(set);
+    await startSession(set);
     form.reset();
     document.querySelector("#year-level").value = data.settings.defaultYearLevel;
     document.querySelector("#difficulty").value = data.settings.defaultDifficulty;
@@ -1457,7 +1523,8 @@ function resetEntireApp() {
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(LEGACY_SAVED_KEY);
     localStorage.removeItem(DECK_BACKFILL_KEY);
-    data = createEmptyData();
+    const walletId = data.walletId;
+    data = createEmptyData(walletId);
     persistData();
     activeSet = null;
     sessionState = null;
@@ -1671,7 +1738,8 @@ document.querySelector("#confirm-clear").addEventListener("click", () => {
   try {
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(LEGACY_SAVED_KEY);
-    data = createEmptyData();
+    const walletId = data.walletId;
+    data = createEmptyData(walletId);
     persistData();
     settingsDialog.close();
     confirmDialog.close();
@@ -1715,6 +1783,11 @@ if (applyAutomaticStreakFreezes()) {
   }
 }
 renderAll();
+renderAccountLock();
+syncWallet().catch((error) => {
+  console.error("The secure token wallet could not be loaded.", error);
+  if (!data.walletLocked) showToast("The secure token service is unavailable. Your balance will refresh when it reconnects.");
+});
 backfillSavedDecks();
 const initialPage = window.location.hash.slice(1);
 showPage(PAGE_TITLES[initialPage] ? initialPage : "home");

@@ -265,6 +265,19 @@
       <button class="nav-link" type="button" data-page="shop"><span class="nav-icon">✦</span><span>Shop</span></button>
     </nav>
 
+    <div class="account-lock-screen" id="account-lock-screen" role="alertdialog" aria-modal="true" aria-labelledby="account-lock-title" aria-describedby="account-lock-copy" hidden>
+      <section class="account-lock-card">
+        <span class="account-lock-icon" aria-hidden="true">🔒</span>
+        <p class="eyebrow">Account review</p>
+        <h1 id="account-lock-title">Study Desk is locked</h1>
+        <p id="account-lock-copy">A saved question set no longer matches its secure copy. Quiz rewards and shop access are paused while this is reviewed.</p>
+        <p class="account-lock-next">If this is a mistake, submit an appeal using the form below.</p>
+        <p class="account-lock-wallet">Your browser wallet ID: <code id="account-lock-wallet-id"></code></p>
+        <a class="primary-button account-lock-appeal" id="account-lock-appeal" target="_blank" rel="noopener noreferrer" hidden>Open the appeal form</a>
+        <p class="account-lock-link-pending" id="account-lock-link-pending">The appeal form link has not been added yet.</p>
+      </section>
+    </div>
+
     <dialog class="settings-dialog" id="settings-dialog">
       <form method="dialog" class="dialog-close-row"><button class="icon-button" aria-label="Close settings">×</button></form>
       <p class="eyebrow">Preferences</p><h2>Your settings</h2><p class="dialog-copy">Set your defaults and manage saved study data.</p>
@@ -291,6 +304,15 @@
       <p class="dialog-copy">A dated summary of what’s new.</p>
       <ol class="update-log-list">
         <li>
+          <time datetime="2026-12-XX">XX December 2026</time>
+          <div>
+            <h3>Fixed readability issues and added cheat-prevention systems</h3>
+            <ul>
+              <li>Fixed readability issues when in theme is set to Dark</li>
+              <li>Added cheat-prevention systems. Unusual activity is now detected and will block access to the study app.</li>
+              <li>You can appeal via the appeal form link provided.</li>
+            </ul>
+          </div>
           <time datetime="2026-12-16">16 December 2026</time>
           <div>
             <h3>Shop, streak, theme and math upgrades</h3>
@@ -309,7 +331,7 @@
           <div>
             <h3>Set saving improvements</h3>
             <ul>
-              <li>Generated sets are saved more reliably.</li>
+              <li>Generated sets are saved more reliably.</li> 
               <li>Existing saved sets are carried over for future use.</li>
               <li>Set details remain organised and easy to manage.</li>
             </ul>
