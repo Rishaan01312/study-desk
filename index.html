@@ -7,7 +7,7 @@
     <meta name="description" content="Make study sets, keep track of your progress, and build a study streak." />
     <title>Study Desk</title>
     <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
-    <link rel="stylesheet" href="styles.css?v=20261216" />
+    <link rel="stylesheet" href="styles.css?v=20261220" />
   </head>
   <body>
     <div class="app-shell">
@@ -76,7 +76,7 @@
               <form id="study-form">
                 <div class="field-group">
                   <label for="topic-input">Topic</label>
-                  <input id="topic-input" name="topic" type="text" placeholder="Enter a topic. be specific." maxlength="80" required />
+                  <input id="topic-input" name="topic" type="text" placeholder="Enter a topic." maxlength="80" required />
                 </div>
                 <div class="form-row">
                   <div class="field-group">
@@ -101,6 +101,7 @@
                     <label class="type-option"><input type="checkbox" name="questionType" value="True or false" /><span>True or false</span></label>
                     <label class="type-option"><input type="checkbox" name="questionType" value="Fill in the blank" /><span>Fill in the blank</span></label>
                     <label class="type-option"><input type="checkbox" name="questionType" value="Flashcard" /><span>Flashcards</span></label>
+                    <label class="type-option"><input type="checkbox" name="questionType" value="Math practice" /><span>Math practice</span></label>
                   </div>
                   <small class="field-hint">Answer each question to earn tokens, use hints, and protect your hearts.</small>
                 </fieldset>
@@ -270,7 +271,7 @@
         <span class="account-lock-icon" aria-hidden="true">🔒</span>
         <p class="eyebrow">Account review</p>
         <h1 id="account-lock-title">Study Desk is locked</h1>
-        <p id="account-lock-copy">A saved question set no longer matches its secure copy. Quiz rewards and shop access are paused while this is reviewed.</p>
+        <p id="account-lock-copy">Suspicious token activity was detected. Quiz rewards and shop access are paused while this is reviewed.</p>
         <p class="account-lock-next">If this is a mistake, submit an appeal using the form below.</p>
         <p class="account-lock-wallet">Your browser wallet ID: <code id="account-lock-wallet-id"></code></p>
         <a class="primary-button account-lock-appeal" id="account-lock-appeal" target="_blank" rel="noopener noreferrer" hidden>Open the appeal form</a>
@@ -304,6 +305,20 @@
       <p class="dialog-copy">A dated summary of what’s new.</p>
       <ol class="update-log-list">
         <li>
+          <time datetime="2026-12-20">20 December 2026</time>
+          <div>
+            <h3>Wallet IDs, stronger token integrity, deck logging, and multiple bug fixes</h3>
+            <ul>
+              <li>Each browser now gets a unique wallet ID, which is displayed on the lock screen if an account review is triggered.</li>
+              <li>Added a token integrity signature to detect tampered or missing balance records, and added an appeal form link option to the lock screen.</li>
+              <li>Resetting the app or clearing study data now preserves your existing wallet ID.</li>
+              <li>Added automatic deck logging for newly generated sets and a one-time backfill for previously saved sets.</li>
+              <li>Updated the lock screen styling so the review card, icon, and appeal link display clearly across themes.</li>
+              <li>Configured the Worker with the Apps Script endpoint and allowed origins, and updated stylesheet and script cache-busting versions.</li>
+            </ul>
+          </div>
+        </li>
+        <li>
           <time datetime="2026-12-19">19 December 2026</time>
           <div>
             <h3>Token fixes and stability improvements</h3>
@@ -313,15 +328,19 @@
               <li>Updated behind-the-scenes protections to keep token balances fair.</li>
             </ul>
           </div>
+        </li>
+        <li>
           <time datetime="2026-12-18">18 December 2026</time>
           <div>
             <h3>Fixed readability issues and added cheat-prevention systems</h3>
             <ul>
-              <li>Fixed readability issues when in theme is set to Dark</li>
+              <li>Fixed readability issues when theme is set to Dark.</li>
               <li>Added cheat-prevention systems. Unusual activity is now detected and will block access to the study app.</li>
               <li>You can appeal via the appeal form link provided.</li>
             </ul>
           </div>
+        </li>
+        <li>
           <time datetime="2026-12-16">16 December 2026</time>
           <div>
             <h3>Shop, streak, theme and math upgrades</h3>
@@ -340,7 +359,7 @@
           <div>
             <h3>Set saving improvements</h3>
             <ul>
-              <li>Generated sets are saved more reliably.</li> 
+              <li>Generated sets are saved more reliably.</li>
               <li>Existing saved sets are carried over for future use.</li>
               <li>Set details remain organised and easy to manage.</li>
             </ul>
@@ -433,7 +452,7 @@
       <div class="print-actions"><button class="secondary-button" id="cancel-print" type="button">Close</button><button class="primary-button" id="start-print" type="button">Print set</button></div>
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script src="assets/config.js"></script>
-    <script src="app.js"></script>
+    <script src="assets/config.js?v=20261220"></script>
+    <script src="app.js?v=20261220"></script>
   </body>
 </html>

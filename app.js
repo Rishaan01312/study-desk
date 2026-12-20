@@ -16,6 +16,7 @@
   const QUESTION_API_URL = window.STUDY_QUESTION_API || "";
   const APPEAL_FORM_URL = window.STUDY_APPEAL_FORM_URL || "";
   const LOG_DECKS_API_URL = QUESTION_API_URL.replace(/\/api\/questions\/?$/, "/api/log-decks");
+  const CHECK_ANSWER_API_URL = QUESTION_API_URL.replace(/\/api\/questions\/?$/, "/api/check-answer");
   const STORAGE_KEY = "study-desk-data-v2";
   const LEGACY_SAVED_KEY = "studyroom-saved-sets";
   const DECK_BACKFILL_KEY = "study-desk-deck-backfill-v1";
@@ -119,16 +120,47 @@
     }
 
     const tokens = Number.isSafeInteger(parsed.tokens) && parsed.tokens >= 0 ? parsed.tokens : 0;
-    const tokenAudit = parsed.tokenAudit && typeof parsed.tokenAudit === "object" && Number.isSafeInteger(parsed.tokenAudit.expectedTokens) && parsed.tokenAudit.expectedTokens >= 0
-      ? { expectedTokens: parsed.tokenAudit.expectedTokens }
-      : { expectedTokens: tokens };
+    const hasValidAudit =
+      parsed.tokenAudit &&
+      typeof parsed.tokenAudit === "object" &&
+      Number.isSafeInteger(parsed.tokenAudit.expectedTokens) &&
+      parsed.tokenAudit.expectedTokens >= 0;
+
+    const walletId =
+      typeof parsed.walletId === "string" && /^[a-zA-Z0-9-]{16,80}$/.test(parsed.walletId)
+        ? parsed.walletId
+        : createId();
+    let tokenAudit = hasValidAudit
+      ? {
+          expectedTokens: parsed.tokenAudit.expectedTokens,
+          ...(typeof parsed.tokenAudit.sig === "string" ? { sig: parsed.tokenAudit.sig } : {}),
+        }
+      : { expectedTokens: 0 };
+    let walletLocked = parsed.walletLocked === true;
+    let walletLockReason = typeof parsed.walletLockReason === "string" ? parsed.walletLockReason : "";
+
+    if (!hasValidAudit && tokens > 0) {
+      walletLocked = true;
+      walletLockReason = "Token integrity data was missing or removed. Access is blocked pending review.";
+    } else if (hasValidAudit && typeof parsed.tokenAudit.sig === "string") {
+      const expectedSig = computeTokenSig(
+        walletId,
+        tokens,
+        parsed.tokenAudit.expectedTokens,
+        parsed.walletLocked === true
+      );
+      if (parsed.tokenAudit.sig !== expectedSig) {
+        walletLocked = true;
+        walletLockReason = "Token integrity signature mismatch detected. Access is blocked pending review.";
+      }
+    }
 
     return {
       ...createEmptyData(),
       ...parsed,
-      walletId: typeof parsed.walletId === "string" && /^[a-zA-Z0-9-]{16,80}$/.test(parsed.walletId)
-        ? parsed.walletId
-        : createId(),
+      walletId,
+      walletLocked,
+      walletLockReason,
       savedSets: Array.isArray(parsed.savedSets) ? parsed.savedSets : [],
       history: Array.isArray(parsed.history) ? parsed.history : [],
       tokens,
@@ -167,23 +199,45 @@
   function triggerAccountLock(reason) {
     data.walletLocked = true;
     data.walletLockReason = reason;
+    syncTokenAudit();
     persistData();
     renderAccountLock();
   }
 
-  function syncTokenAudit() {
-    if (!data.tokenAudit) {
-      data.tokenAudit = { expectedTokens: data.tokens };
-    } else {
-      data.tokenAudit.expectedTokens = data.tokens;
+  function computeTokenSig(walletId, tokens, expectedTokens, walletLocked = false) {
+    const input = `${walletId}:${tokens}:${expectedTokens}:${walletLocked ? "1" : "0"}:sd-integrity-v1`;
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < input.length; i += 1) {
+      hash ^= input.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193);
     }
+    return (hash >>> 0).toString(16).padStart(8, "0");
+  }
+
+  function syncTokenAudit() {
+    const sig = computeTokenSig(data.walletId, data.tokens, data.tokens, data.walletLocked);
+    data.tokenAudit = { expectedTokens: data.tokens, sig };
   }
 
   function verifyTokenIntegrity(maxExpectedIncrease = 0) {
     if (data.walletLocked) return false;
     if (!data.tokenAudit) {
-      syncTokenAudit();
-      return true;
+      triggerAccountLock(
+        "Token integrity data was missing or removed. Access is blocked pending review."
+      );
+      return false;
+    }
+    const expectedSig = computeTokenSig(
+      data.walletId,
+      data.tokens,
+      data.tokenAudit.expectedTokens,
+      data.walletLocked === true
+    );
+    if (typeof data.tokenAudit.sig === "string" && data.tokenAudit.sig !== expectedSig) {
+      triggerAccountLock(
+        "Token integrity signature mismatch detected. Access is blocked pending review."
+      );
+      return false;
     }
     const diff = data.tokens - data.tokenAudit.expectedTokens;
     if (diff > maxExpectedIncrease) {
@@ -373,6 +427,7 @@
     if (resource === "hints") data.hints += quantity;
     if (resource === "hearts" && quantity === "refill") data.hearts = MAX_HEARTS;
     else if (resource === "hearts") data.hearts = Math.min(MAX_HEARTS, data.hearts + quantity);
+    if (resource === "hearts" && data.hearts >= MAX_HEARTS) data.nextHeartAt = null;
     if (resource === "streakFreezes") data.streakFreezes += quantity;
     if (resource === "streakRepairs") data.streakRepairs += quantity;
     if (resource === "darkTheme") data.darkThemeUnlocked = true;
@@ -646,6 +701,10 @@
       const signInput = questionCard.querySelector(".math-sign-input");
       return `${signInput ? signInput.value.trim() : ""}${digitInputs.map((input) => input.value.trim()).join("")}`;
     }
+    const blankInputs = [...questionCard.querySelectorAll(".math-answer-input:not(.math-digit-input):not(.math-sign-input)")];
+    if (blankInputs.length) {
+      return blankInputs.map((input) => input.value.trim()).filter(Boolean).join(", ");
+    }
     const answerInput = questionCard.querySelector("#written-answer");
     return answerInput ? answerInput.value.trim() : "";
   }
@@ -840,6 +899,7 @@
     const effectiveTypes = result.mathTopic ? ["Math practice"] : requestData.types;
     return {
       questions: validateQuestions(result.questions, effectiveTypes, requestData.count),
+      effectiveTypes,
       setId: typeof result.setId === "string" ? result.setId : null,
     };
   }
@@ -897,7 +957,35 @@
     if (!verifyTokenIntegrity(0)) return;
 
     sessionState.answerPending = true;
-    const correct = localCorrect;
+    let correct = localCorrect;
+    if (
+      !correct &&
+      !CHOICE_TYPES.includes(question.type) &&
+      !(question.type === "Math practice" && parseColumnMathPrompt(question.prompt)) &&
+      CHECK_ANSWER_API_URL
+    ) {
+      try {
+        const res = await fetch(CHECK_ANSWER_API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            question: {
+              prompt: question.prompt,
+              answer: question.answer,
+              acceptedAnswers: Array.isArray(question.acceptedAnswers) ? question.acceptedAnswers : [],
+            },
+            answer,
+          }),
+        });
+        const result = await res.json();
+        if (res.ok && typeof result.correct === "boolean") {
+          correct = result.correct;
+        }
+      } catch (error) {
+        console.error("AI answer check failed, falling back to local check.", error);
+      }
+    }
+
     let awarded = false;
 
     if (correct) {
@@ -909,11 +997,25 @@
         return;
       }
 
+      const previousTokens = data.tokens;
+      const previousEarned = sessionState.tokensEarnedInSession;
+      const previousAudit = data.tokenAudit ? { ...data.tokenAudit } : null;
+
       data.tokens += 1;
       sessionState.tokensEarnedInSession += 1;
       syncTokenAudit();
-      awarded = true;
-      persistData();
+      try {
+        persistData();
+        awarded = true;
+      } catch (error) {
+        data.tokens = previousTokens;
+        sessionState.tokensEarnedInSession = previousEarned;
+        data.tokenAudit = previousAudit;
+        sessionState.answerPending = false;
+        console.error("Could not save token reward.", error);
+        showToast("Your answer was checked, but your token could not be saved on this device.");
+        return;
+      }
     }
 
     sessionState.answerPending = false;
@@ -1027,15 +1129,23 @@
       });
     }
 
+    const signInput = questionCard.querySelector(".math-sign-input");
     const digitInputs = [...questionCard.querySelectorAll(".math-digit-input")];
+    if (signInput) {
+      signInput.addEventListener("input", () => {
+        signInput.value = signInput.value === "-" ? "-" : "";
+        if (signInput.value && digitInputs[0]) digitInputs[0].focus();
+      });
+    }
     digitInputs.forEach((input, index) => {
       input.addEventListener("input", () => {
         input.value = input.value.replace(/\D/g, "").slice(-1);
         if (input.value && digitInputs[index + 1]) digitInputs[index + 1].focus();
       });
       input.addEventListener("keydown", (event) => {
-        if (event.key === "Backspace" && !input.value && digitInputs[index - 1]) {
-          digitInputs[index - 1].focus();
+        if (event.key === "Backspace" && !input.value) {
+          if (digitInputs[index - 1]) digitInputs[index - 1].focus();
+          else if (signInput) signInput.focus();
         }
       });
     });
@@ -1149,7 +1259,7 @@
 
     try {
       const generated = await requestQuestions({ topic, yearLevel, difficulty, types, count });
-      const set = { id: createId(), setId: generated.setId, topic, yearLevel, difficulty, types, count, questions: generated.questions, createdAt: new Date().toISOString() };
+      const set = { id: createId(), setId: generated.setId, topic, yearLevel, difficulty, types: generated.effectiveTypes, count, questions: generated.questions, createdAt: new Date().toISOString() };
       data.savedSets.unshift({ ...structuredClone(set), savedAt: new Date().toISOString() });
       try {
         persistData();
@@ -1545,6 +1655,7 @@
   });
   document.querySelector("#buy-hearts-from-dialog").addEventListener("click", () => {
     if (sessionState) sessionState.endedForHearts = false;
+    document.querySelector("#next-question").disabled = false;
     outOfHeartsDialog.close();
     showPage("shop");
   });
@@ -1587,7 +1698,12 @@
       action: () => purchaseResource(resource, quantity),
     });
   });
-  document.querySelector("#back-to-quiz").addEventListener("click", () => showPage("quiz"));
+  document.querySelector("#back-to-quiz").addEventListener("click", () => {
+    if (data.hearts > 0) {
+      document.querySelector("#next-question").disabled = false;
+    }
+    showPage("quiz");
+  });
   document.querySelector("#cancel-action-confirm").addEventListener("click", () => {
     pendingConfirmationAction = null;
     actionConfirmDialog.close();

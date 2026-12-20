@@ -1710,13 +1710,6 @@ button:disabled {
   font-size: 9px;
 }
 
-.badge-level-1 { background-color: #fff0dc !important; }
-.badge-level-2 { background-color: #f8e6ff !important; }
-.badge-level-3 { background-color: #ebdcff !important; }
-.badge-level-4 { background-color: #d9ccff !important; }
-.badge-level-5 { background-color: #c3b8ff !important; }
-.badge-level-6 { background-color: #a69bf2 !important; }
-
 .calendar-legend {
   display: flex;
   flex-wrap: wrap;
@@ -1908,9 +1901,6 @@ button:disabled {
 
 .settings-actions .danger-button {
   min-height: 42px;
-}
-
-.settings-actions .danger-button {
   flex: 1;
   min-width: 150px;
 }
@@ -2761,13 +2751,6 @@ html[data-theme="dark"] .result-review small {
 .history-item small {
   color: var(--muted);
 }
-
-.badge-level-1 { background-color: #fff0dc !important; }
-.badge-level-2 { background-color: #f8e6ff !important; }
-.badge-level-3 { background-color: #ebdcff !important; }
-.badge-level-4 { background-color: #d9ccff !important; }
-.badge-level-5 { background-color: #c3b8ff !important; }
-.badge-level-6 { background-color: #a69bf2 !important; }
 
 .legend-swatch {
   border-color: var(--line);

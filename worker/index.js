@@ -780,15 +780,16 @@ export default {
       return jsonResponse({ error: `Workers AI could not make an NZ English set. ${nzEnglishError} Please try again.` }, 502, origin, allowedOrigins);
     }
 
+    const setId = crypto.randomUUID();
     try {
       await logDeckToAppsScript(env, {
         deck: {
-          id: crypto.randomUUID(),
+          id: setId,
           createdAt: new Date().toISOString(),
           topic: data.topic.trim(),
           yearLevel: data.yearLevel,
           difficulty: data.difficulty,
-          types: data.types,
+          types: generationData.types,
           questionCount: generatedQuestions.length,
           origin,
         },
@@ -798,7 +799,6 @@ export default {
       return jsonResponse({ error: "The deck could not be logged. Please try again." }, 502, origin, allowedOrigins);
     }
 
-    const setId = crypto.randomUUID();
     return jsonResponse({ questions: generatedQuestions, mathTopic, setId }, 200, origin, allowedOrigins);
   },
 };
