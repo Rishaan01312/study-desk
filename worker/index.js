@@ -802,3 +802,13 @@ export default {
     return jsonResponse({ questions: generatedQuestions, mathTopic, setId }, 200, origin, allowedOrigins);
   },
 };
+
+export class TokenLedger {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+  }
+  async fetch() {
+    return new Response("Deprecated", { status: 410 });
+  }
+}
