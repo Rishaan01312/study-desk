@@ -7,7 +7,7 @@
     <meta name="description" content="Make study sets, keep track of your progress, and build a study streak." />
     <title>Study Desk</title>
     <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
-    <link rel="stylesheet" href="styles.css?v=20261220" />
+    <link rel="stylesheet" href="styles.css?v=20261221" />
   </head>
   <body>
     <div class="app-shell">
@@ -76,7 +76,7 @@
               <form id="study-form">
                 <div class="field-group">
                   <label for="topic-input">Topic</label>
-                  <input id="topic-input" name="topic" type="text" placeholder="Enter a topic." maxlength="80" required />
+                  <input id="topic-input" name="topic" type="text" placeholder="Enter a topic. Be specific." maxlength="80" required />
                 </div>
                 <div class="form-row">
                   <div class="field-group">
@@ -305,16 +305,15 @@
       <p class="dialog-copy">A dated summary of what’s new.</p>
       <ol class="update-log-list">
         <li>
-          <time datetime="2026-12-20">20 December 2026</time>
+          <time datetime="2026-12-21">21 December 2026</time>
           <div>
-            <h3>Wallet IDs, stronger token integrity, deck logging, and multiple bug fixes</h3>
+            <h3>Admin console systems and bug fixes</h3>
             <ul>
-              <li>Each browser now gets a unique wallet ID, which is displayed on the lock screen if an account review is triggered.</li>
-              <li>Added a token integrity signature to detect tampered or missing balance records, and added an appeal form link option to the lock screen.</li>
-              <li>Resetting the app or clearing study data now preserves your existing wallet ID.</li>
-              <li>Added automatic deck logging for newly generated sets and a one-time backfill for previously saved sets.</li>
-              <li>Updated the lock screen styling so the review card, icon, and appeal link display clearly across themes.</li>
-              <li>Configured the Worker with the Apps Script endpoint and allowed origins, and updated stylesheet and script cache-busting versions.</li>
+              <li>Integrated an Admin console, protected by a password. The design matches the app's design system.</li>
+              <li>Commands can be used in the Admin console for managing balances in the app (tokens, hints, hearts).</li>
+              <li>Added smooth minimize and restore animations that dock the console.</li>
+              <li>Added extra layers of security to the Admin console.</li>
+              <li>Fixed the Cloudflare Worker deploy error by keeping the <code>TokenLedger</code> Durable Object stub export intact.</li>
             </ul>
           </div>
         </li>
@@ -451,8 +450,46 @@
       <div class="print-content" id="print-content"></div>
       <div class="print-actions"><button class="secondary-button" id="cancel-print" type="button">Close</button><button class="primary-button" id="start-print" type="button">Print set</button></div>
     </dialog>
+    <dialog class="settings-dialog dev-dialog" id="dev-dialog" aria-labelledby="dev-dialog-title">
+      <div class="dialog-close-row dev-window-controls">
+        <button class="icon-button" id="dev-minimize-btn" type="button" aria-label="Minimize dev console" title="Minimize">−</button>
+        <button class="icon-button" id="dev-close-btn" type="button" aria-label="Close dev console" title="Close">×</button>
+      </div>
+      <p class="eyebrow">Developer tools</p>
+      <h2 id="dev-dialog-title">Admin console</h2>
+      <div id="dev-auth-view">
+        <p class="dialog-copy">Enter your admin passcode to unlock developer commands.</p>
+        <form id="dev-auth-form">
+          <div class="field-group">
+            <label for="dev-passcode-input">Admin passcode</label>
+            <input id="dev-passcode-input" type="password" autocomplete="off" required />
+          </div>
+          <p class="form-error" id="dev-auth-error" role="alert"></p>
+          <button class="primary-button dialog-done" id="dev-unlock-btn" type="submit">Unlock</button>
+        </form>
+      </div>
+      <div id="dev-command-view" hidden>
+        <p class="dialog-copy">Commands: <code>status</code>, <code>tokens=#</code>, <code>hints=#</code>, <code>hearts_refill=true</code>, <code>unlock=true</code></p>
+        <form id="dev-command-form">
+          <div class="field-group">
+            <label for="dev-command-input">Command</label>
+            <input id="dev-command-input" type="text" placeholder="status" autocomplete="off" />
+          </div>
+          <button class="primary-button dialog-done" type="submit">Run</button>
+        </form>
+        <pre class="dev-output" id="dev-output" aria-live="polite"></pre>
+        <div class="dev-footer-actions">
+          <button class="secondary-button compact-button" id="dev-lock-btn" type="button">Lock console</button>
+        </div>
+      </div>
+    </dialog>
+    <button class="dev-dock-tab" id="dev-dock-tab" type="button" aria-label="Restore admin console" hidden>
+      <span class="dev-dock-dot" aria-hidden="true"></span>
+      <span class="dev-dock-label">Admin console</span>
+      <span class="dev-dock-expand" aria-hidden="true">↗</span>
+    </button>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script src="assets/config.js?v=20261220"></script>
-    <script src="app.js?v=20261220"></script>
+    <script src="assets/config.js?v=20261221"></script>
+    <script src="app.js?v=20261221"></script>
   </body>
 </html>

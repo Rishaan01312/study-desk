@@ -12,11 +12,26 @@
   const actionConfirmDialog = document.querySelector("#action-confirm-dialog");
   const outOfHeartsDialog = document.querySelector("#out-of-hearts-dialog");
   const resourceShopDialog = document.querySelector("#resource-shop-dialog");
+  const devDialog = document.querySelector("#dev-dialog");
+  const devAuthView = document.querySelector("#dev-auth-view");
+  const devCommandView = document.querySelector("#dev-command-view");
+  const devAuthForm = document.querySelector("#dev-auth-form");
+  const devPasscodeInput = document.querySelector("#dev-passcode-input");
+  const devAuthError = document.querySelector("#dev-auth-error");
+  const devUnlockBtn = document.querySelector("#dev-unlock-btn");
+  const devCommandForm = document.querySelector("#dev-command-form");
+  const devCommandInput = document.querySelector("#dev-command-input");
+  const devOutput = document.querySelector("#dev-output");
+  const devMinimizeBtn = document.querySelector("#dev-minimize-btn");
+  const devCloseBtn = document.querySelector("#dev-close-btn");
+  const devDockTab = document.querySelector("#dev-dock-tab");
+  const devLockBtn = document.querySelector("#dev-lock-btn");
 
   const QUESTION_API_URL = window.STUDY_QUESTION_API || "";
   const APPEAL_FORM_URL = window.STUDY_APPEAL_FORM_URL || "";
   const LOG_DECKS_API_URL = QUESTION_API_URL.replace(/\/api\/questions\/?$/, "/api/log-decks");
   const CHECK_ANSWER_API_URL = QUESTION_API_URL.replace(/\/api\/questions\/?$/, "/api/check-answer");
+  const ADMIN_AUTH_API_URL = QUESTION_API_URL.replace(/\/api\/questions\/?$/, "/api/admin-auth");
   const STORAGE_KEY = "study-desk-data-v2";
   const LEGACY_SAVED_KEY = "studyroom-saved-sets";
   const DECK_BACKFILL_KEY = "study-desk-deck-backfill-v1";
@@ -63,6 +78,7 @@
   let sessionState = null;
   let toastTimeout;
   let pendingConfirmationAction = null;
+  let devUnlocked = false;
   let calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 
   function createEmptyData(walletId = createId()) {
@@ -289,6 +305,131 @@
     toast.classList.add("visible");
     window.clearTimeout(toastTimeout);
     toastTimeout = window.setTimeout(() => toast.classList.remove("visible"), 3000);
+  }
+
+  function openDevDialog() {
+    if (devDockTab) devDockTab.hidden = true;
+    if (!devDialog) return;
+    if (devUnlocked) {
+      devAuthView.hidden = true;
+      devCommandView.hidden = false;
+      if (!devDialog.open) devDialog.showModal();
+      devCommandInput.focus();
+    } else {
+      devAuthView.hidden = false;
+      devCommandView.hidden = true;
+      devAuthError.textContent = "";
+      devPasscodeInput.value = "";
+      if (!devDialog.open) devDialog.showModal();
+      devPasscodeInput.focus();
+    }
+  }
+
+  function lockDevConsole() {
+    if (!devUnlocked) return;
+    devUnlocked = false;
+    devPasscodeInput.value = "";
+    devCommandInput.value = "";
+    devAuthError.textContent = "";
+    devOutput.textContent = "";
+    devCommandView.hidden = true;
+    devAuthView.hidden = false;
+    showToast("Admin console locked.");
+    if (devDialog.open) devPasscodeInput.focus();
+  }
+
+  function minimizeDevDialog() {
+    if (!devDialog || !devDialog.open || devDialog.classList.contains("is-minimizing")) return;
+    devDialog.classList.remove("is-restoring");
+    devDialog.classList.add("is-minimizing");
+    devDialog.addEventListener("animationend", () => {
+      devDialog.close();
+      devDialog.classList.remove("is-minimizing");
+      if (devDockTab) devDockTab.hidden = false;
+    }, { once: true });
+  }
+
+  function restoreDevDialog() {
+    if (!devDialog) return;
+    if (devDockTab) devDockTab.hidden = true;
+    openDevDialog();
+    devDialog.classList.remove("is-minimizing");
+    devDialog.classList.add("is-restoring");
+    devDialog.addEventListener("animationend", () => {
+      devDialog.classList.remove("is-restoring");
+    }, { once: true });
+  }
+
+  function formatDevStatus() {
+    return [
+      `tokens: ${data.tokens}`,
+      `hints: ${data.hints}`,
+      `hearts: ${data.hearts}/${MAX_HEARTS}`,
+      `walletLocked: ${data.walletLocked}`,
+      `walletLockReason: ${data.walletLockReason || "(none)"}`,
+    ].join("\n");
+  }
+
+  function runDevCommand(rawCommand) {
+    const command = rawCommand.trim();
+    if (!command) return "";
+
+    if (command === "status") {
+      return formatDevStatus();
+    }
+
+    const eqIndex = command.indexOf("=");
+    if (eqIndex === -1) {
+      return `Unknown command: ${command}\nAvailable: status, tokens=N, hints=N, hearts_refill=true, unlock=true`;
+    }
+
+    const key = command.slice(0, eqIndex).trim();
+    const value = command.slice(eqIndex + 1).trim();
+
+    if (key === "tokens") {
+      const parsed = Number(value);
+      if (!Number.isInteger(parsed) || parsed < 0) {
+        return "Invalid value for tokens. Use a whole number >= 0 (e.g. tokens=50).";
+      }
+      data.tokens = parsed;
+      syncTokenAudit();
+      persistData();
+      renderResources();
+      renderShop();
+      return `Updated tokens to ${data.tokens} (audit signature synced).`;
+    }
+
+    if (key === "hints") {
+      const parsed = Number(value);
+      if (!Number.isInteger(parsed) || parsed < 0) {
+        return "Invalid value for hints. Use a whole number >= 0 (e.g. hints=10).";
+      }
+      data.hints = parsed;
+      persistData();
+      renderResources();
+      renderShop();
+      return `Updated hints to ${data.hints}.`;
+    }
+
+    if (key === "hearts_refill" && value === "true") {
+      data.hearts = MAX_HEARTS;
+      data.nextHeartAt = null;
+      persistData();
+      renderResources();
+      renderShop();
+      return `Hearts refilled to ${MAX_HEARTS}/${MAX_HEARTS} and regeneration timer cleared.`;
+    }
+
+    if (key === "unlock" && value === "true") {
+      data.walletLocked = false;
+      data.walletLockReason = "";
+      syncTokenAudit();
+      persistData();
+      renderAccountLock();
+      return "Account unlocked (walletLocked cleared and audit signature synced).";
+    }
+
+    return `Unknown command: ${command}\nAvailable: status, tokens=N, hints=N, hearts_refill=true, unlock=true`;
   }
 
   function formatCountdown(milliseconds) {
@@ -1625,22 +1766,114 @@
     }
   }
 
-  function dismissDialogOnBackdrop(event) {
-    const dialog = event.currentTarget;
+function dismissDialogOnBackdrop(event) {
+  const dialog = event.currentTarget;
     if (event.target !== dialog) return;
 
-    const bounds = dialog.getBoundingClientRect();
-    const clickIsInsideDialog =
-      event.clientX >= bounds.left &&
-      event.clientX <= bounds.right &&
-      event.clientY >= bounds.top &&
-      event.clientY <= bounds.bottom;
-    if (!clickIsInsideDialog) dialog.close();
+  const bounds = dialog.getBoundingClientRect();
+  const clickIsInsideDialog =
+    event.clientX >= bounds.left &&
+    event.clientX <= bounds.right &&
+    event.clientY >= bounds.top &&
+    event.clientY <= bounds.bottom;
+
+    if (!clickIsInsideDialog) {
+      if (dialog === devDialog) {
+        minimizeDevDialog();
+      } else {
+        dialog.close();
+      }
+    }
   }
 
   document.querySelectorAll("dialog").forEach((dialog) => {
     dialog.addEventListener("click", dismissDialogOnBackdrop);
   });
+
+  document.addEventListener("keydown", (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.altKey && event.key.toLowerCase() === "d") {
+      event.preventDefault();
+      openDevDialog();
+    }
+  });
+
+  if (devAuthForm) {
+    devAuthForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const passcode = devPasscodeInput.value;
+      if (!passcode) {
+        devAuthError.textContent = "Enter your admin passcode.";
+        devPasscodeInput.focus();
+        return;
+      }
+      if (!ADMIN_AUTH_API_URL) {
+        devAuthError.textContent = "Admin authentication URL is not configured.";
+        return;
+      }
+      devAuthError.textContent = "";
+      devUnlockBtn.disabled = true;
+      devUnlockBtn.textContent = "Checking…";
+      try {
+        const res = await fetch(ADMIN_AUTH_API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ passcode }),
+        });
+        const result = await res.json();
+        if (res.ok && result && result.ok === true) {
+          devUnlocked = true;
+          devPasscodeInput.value = "";
+          devAuthView.hidden = true;
+          devCommandView.hidden = false;
+          devOutput.textContent = formatDevStatus();
+          devCommandInput.focus();
+        } else {
+          devAuthError.textContent = result?.error || "Incorrect passcode.";
+          devPasscodeInput.select();
+        }
+      } catch (error) {
+        console.error("Admin auth failed.", error);
+        devAuthError.textContent = "Could not reach the admin auth endpoint.";
+      } finally {
+        devUnlockBtn.disabled = false;
+        devUnlockBtn.textContent = "Unlock";
+      }
+    });
+  }
+
+  if (devCommandForm) {
+    devCommandForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (!devUnlocked) return;
+      const result = runDevCommand(devCommandInput.value);
+      devOutput.textContent = result;
+      devCommandInput.value = "";
+      devCommandInput.focus();
+    });
+  }
+
+  if (devMinimizeBtn) {
+    devMinimizeBtn.addEventListener("click", minimizeDevDialog);
+  }
+  if (devCloseBtn) {
+    devCloseBtn.addEventListener("click", () => {
+      devDialog.close();
+      if (devDockTab) devDockTab.hidden = true;
+    });
+  }
+  if (devDockTab) {
+    devDockTab.addEventListener("click", restoreDevDialog);
+  }
+  if (devDialog) {
+    devDialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      minimizeDevDialog();
+    });
+  }
+
+  if (devLockBtn) {
+    devLockBtn.addEventListener("click", lockDevConsole);
+  }
 
   document.addEventListener("click", (event) => {
     const button = event.target instanceof Element ? event.target.closest("[data-page]") : null;

@@ -11,6 +11,11 @@ const yearLevels = ["Year 7", "Year 8", "Year 9", "Year 10", "Year 11", "Year 12
 const difficulties = ["Gentle", "Steady", "Stretch"];
 const questionBatchSize = 20;
 
+const LOCAL_DEV_ORIGINS = [
+  "http://127.0.0.1:8000",
+  "http://localhost:8000",
+];
+
 function createQuestionSchema(count) {
   return {
     type: "object",
@@ -79,10 +84,11 @@ function isColumnMathAnswerValid(prompt, answer) {
 }
 
 function getAllowedOrigins(env) {
-  return (env.ALLOWED_ORIGINS || "")
+  const configured = (env.ALLOWED_ORIGINS || "")
     .split(",")
     .map((origin) => origin.trim())
     .filter(Boolean);
+  return Array.from(new Set([...configured, ...LOCAL_DEV_ORIGINS]));
 }
 
 function jsonResponse(data, status, origin, allowedOrigins) {
@@ -211,6 +217,27 @@ function validateDeckLogInput(data) {
     }
   }
   return null;
+}
+
+function validateAdminAuthInput(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    return "Request body must be an object.";
+  }
+  if (typeof data.passcode !== "string" || !data.passcode.trim() || data.passcode.length > 200) {
+    return "Enter your admin passcode.";
+  }
+  return null;
+}
+
+function timingSafeEqual(a, b) {
+  const aBytes = new TextEncoder().encode(String(a));
+  const bBytes = new TextEncoder().encode(String(b));
+  const maxLen = Math.max(aBytes.length, bBytes.length);
+  let mismatch = aBytes.length ^ bBytes.length;
+  for (let i = 0; i < maxLen; i += 1) {
+    mismatch |= (aBytes[i] || 0) ^ (bBytes[i] || 0);
+  }
+  return mismatch === 0;
 }
 
 function validateInput(data) {
@@ -550,7 +577,8 @@ export default {
     if (
       url.pathname !== "/api/questions" &&
       url.pathname !== "/api/check-answer" &&
-      url.pathname !== "/api/log-decks"
+      url.pathname !== "/api/log-decks" &&
+      url.pathname !== "/api/admin-auth"
     ) {
       return jsonResponse({ error: "Not found." }, 404, origin, allowedOrigins);
     }
@@ -588,6 +616,10 @@ export default {
       return jsonResponse({ error: "The private deck logger is not configured on the Worker." }, 503, origin, allowedOrigins);
     }
 
+    if (url.pathname === "/api/admin-auth" && !env.ADMIN_SECRET) {
+      return jsonResponse({ error: "Admin authentication is not configured on the Worker." }, 503, origin, allowedOrigins);
+    }
+
     if (!env.GENERATION_LIMITER) {
       return jsonResponse({ error: "The Worker rate limit is not configured." }, 503, origin, allowedOrigins);
     }
@@ -615,9 +647,18 @@ export default {
       ? validateAnswerCheckInput(data)
       : url.pathname === "/api/log-decks"
         ? validateDeckLogInput(data)
-        : validateInput(data);
+        : url.pathname === "/api/admin-auth"
+          ? validateAdminAuthInput(data)
+          : validateInput(data);
     if (inputError) {
       return jsonResponse({ error: inputError }, 400, origin, allowedOrigins);
+    }
+
+    if (url.pathname === "/api/admin-auth") {
+      if (!timingSafeEqual(data.passcode, env.ADMIN_SECRET)) {
+        return jsonResponse({ ok: false, error: "Incorrect passcode." }, 401, origin, allowedOrigins);
+      }
+      return jsonResponse({ ok: true }, 200, origin, allowedOrigins);
     }
 
     if (url.pathname === "/api/check-answer") {
@@ -808,7 +849,8 @@ export class TokenLedger {
     this.state = state;
     this.env = env;
   }
+
   async fetch() {
-    return new Response("Deprecated", { status: 410 });
+    return new Response("Not found", { status: 404 });
   }
 }

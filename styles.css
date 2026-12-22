@@ -3189,3 +3189,212 @@ html[data-theme="dark"] .update-log-list ul {
 html[data-theme="dark"] .account-lock-card {
   border-color: #554663;
 }
+
+/* Admin / Dev Console */
+.dev-dialog {
+  width: min(500px, calc(100vw - 32px));
+  padding: 26px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--paper);
+  box-shadow: 0 24px 64px rgb(17 14 24 / 28%);
+}
+
+.dev-dialog .dialog-close-row {
+  margin-bottom: -14px;
+}
+
+.dev-dialog h2 {
+  margin: 6px 0 6px;
+  font-size: 22px;
+  letter-spacing: -0.5px;
+}
+
+.dev-dialog .dialog-copy {
+  margin-bottom: 18px;
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.dev-dialog .dialog-copy code {
+  display: inline-block;
+  margin: 2px 2px 2px 0;
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--purple-pale);
+  color: var(--purple-dark);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+#dev-command-form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 10px;
+}
+
+#dev-command-form .field-group {
+  margin: 0;
+}
+
+#dev-command-input {
+  min-height: 44px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+}
+
+#dev-command-form .dialog-done {
+  width: auto;
+  min-width: 84px;
+  min-height: 44px;
+  margin: 0;
+}
+
+.dev-output {
+  margin: 16px 0 0;
+  padding: 15px 16px;
+  border: 1px solid #2e293d;
+  border-radius: 13px;
+  background: #171421;
+  color: #e4def0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.65;
+  white-space: pre-wrap;       /* fixes the horizontal scrollbar */
+  overflow-wrap: anywhere;     /* wraps long reasons cleanly */
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.dev-output:empty {
+  display: none;
+}
+
+html[data-theme="dark"] .dev-dialog .dialog-copy code {
+  background: #332b40;
+  color: #d7c7ff;
+  border-color: #4f4562;
+}
+
+/* Dev console window controls */
+.dev-window-controls {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.dev-dialog {
+  will-change: transform, opacity;
+}
+
+@keyframes devMinimize {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(38%, 42%, 0) scale(0.28);
+  }
+}
+
+@keyframes devRestore {
+  from {
+    opacity: 0;
+    transform: translate3d(38%, 42%, 0) scale(0.28);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.dev-dialog.is-minimizing {
+  pointer-events: none;
+  animation: devMinimize 0.22s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.dev-dialog.is-restoring {
+  animation: devRestore 0.24s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+
+
+.dev-dock-tab[hidden] {
+  display: none !important;
+}
+
+.dev-dock-tab {
+  position: fixed;
+  z-index: 9000;
+  right: 22px;
+  bottom: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  min-width: 210px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.1px;
+  box-shadow: 0 -4px 18px rgb(20 16 32 / 10%);
+  transform: translate3d(0, 0, 0);
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.dev-dock-tab:hover {
+  background: var(--purple-pale);
+  transform: translate3d(0, -2px, 0);
+}
+
+.dev-dock-tab:active {
+  transform: translate3d(0, 0, 0);
+}
+
+.dev-dock-dot {
+  display: none;
+}
+
+.dev-dock-expand {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+html[data-theme="dark"] .dev-dock-tab {
+  border-color: var(--line);
+  background: var(--paper);
+  box-shadow: 0 -6px 20px rgb(0 0 0 / 35%);
+}
+
+html[data-theme="dark"] .dev-dock-tab:hover {
+  background: #332b40;
+}
+
+@media (max-width: 720px) {
+  .dev-dock-tab {
+    right: 12px;
+    bottom: calc(70px + env(safe-area-inset-bottom));
+    min-width: 170px;
+    border-bottom: 1px solid var(--line);
+    border-radius: 10px;
+  }
+}
+
+.dev-footer-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
