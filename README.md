@@ -39,7 +39,7 @@ Built with vanilla HTML, CSS, and JavaScript, backed by a **Cloudflare Worker** 
 ---
 ## Licence & Usage
 
-**All Rights Reserved.** See the [LICENSE](LICENSE) file for the full terms.
+**All Rights Reserved.** See the [LICENSE](LICENSE.md) file for the full terms.
 
 - **Allowed:** Using the official hosted app for personal, educational study, sharing links to it, and recommending it to others.
 - **Not allowed:** Copying, cloning, forking, modifying, remixing, re-hosting, or redistributing any source code, design, prompts, or assets (manually or with AI/automated tools), scraping or calling the backend API directly, or tampering with tokens, storage, or security controls.

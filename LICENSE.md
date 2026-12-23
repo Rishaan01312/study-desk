@@ -1,4 +1,4 @@
-Copyright (c) 2026 [Your Name]. All rights reserved.
+Copyright (c) 2026 Rishaan Chetty. All rights reserved.
 
 1. Permitted Use
 You are granted a limited, non-exclusive, non-transferable, revocable licence to:
