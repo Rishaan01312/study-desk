@@ -3398,3 +3398,236 @@ html[data-theme="dark"] .dev-dock-tab:hover {
   padding-top: 12px;
   border-top: 1px solid var(--line);
 }
+
+.sets-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.sets-search {
+  flex: 1 1 220px;
+  min-width: 180px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border, #e5ddd3);
+  background: var(--surface, #ffffff);
+  color: var(--text, #2b2430);
+  font: inherit;
+}
+
+.sets-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sets-filters select {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border, #e5ddd3);
+  background: var(--surface, #ffffff);
+  color: var(--text, #2b2430);
+  font: inherit;
+}
+
+.session-footer-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.flag-question-btn {
+  margin-left: auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border, #e5ddd3);
+  background: transparent;
+  color: var(--muted, #6f6678);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.flag-question-btn:hover {
+  border-color: #d97706;
+  color: #b45309;
+}
+
+.flag-question-btn.is-flagged {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+:root[data-theme="dark"] .flag-question-btn.is-flagged {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: #f59e0b;
+  color: #fcd34d;
+}
+
+.answer-explanation,
+.mistake-explanation {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.92rem;
+  opacity: 0.9;
+}
+
+/* Flashcard 3D flip UI */
+.flashcard-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  perspective: 1100px;
+  margin: 12px 0 18px;
+}
+
+.flashcard-card {
+  width: 100%;
+  min-height: 210px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  text-align: center;
+  perspective: 1100px;
+}
+
+.flashcard-inner {
+  position: relative;
+  width: 100%;
+  min-height: 210px;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-style: preserve-3d;
+}
+
+.flashcard-card.is-flipped .flashcard-inner {
+  transform: rotateY(180deg);
+}
+
+.flashcard-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 28px 24px;
+  border-radius: 20px;
+  border: 2px solid var(--border, #e5ddd3);
+  background: var(--surface, #ffffff);
+  color: var(--text, #2b2430);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow: 0 10px 26px rgba(43, 36, 48, 0.08);
+}
+
+.flashcard-back {
+  transform: rotateY(180deg);
+  border-color: #9071db;
+  background: var(--surface-alt, #f7f4ff);
+}
+
+:root[data-theme="dark"] .flashcard-back {
+  background: #272136;
+  border-color: #a78bfa;
+}
+
+.flashcard-label {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+  color: var(--muted, #6f6678);
+}
+
+.flashcard-text {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.flashcard-explanation {
+  color: var(--muted, #6f6678);
+  font-size: 0.9rem;
+  max-width: 52ch;
+}
+
+.flashcard-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+
+/* Edit set dialog */
+.edit-set-dialog {
+  width: min(680px, calc(100vw - 32px));
+}
+
+.edit-questions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 55vh;
+  overflow-y: auto;
+  padding-right: 4px;
+  margin-bottom: 18px;
+}
+
+.edit-question-item {
+  border: 1px solid var(--border, #e5ddd3);
+  border-radius: 14px;
+  padding: 14px;
+  background: var(--surface, #ffffff);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.edit-question-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.edit-question-item textarea,
+.edit-question-item input[type="text"] {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border, #e5ddd3);
+  background: var(--bg, #fffaf4);
+  color: var(--text, #2b2430);
+  font: inherit;
+}
+
+.edit-set-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .sets-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .sets-filters {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .session-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .session-footer-actions {
+    justify-content: flex-end;
+  }
+}

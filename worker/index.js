@@ -33,9 +33,10 @@ function createQuestionSchema(count) {
             correctIndex: { type: "integer" },
             answer: { type: "string" },
             hint: { type: "string" },
+            explanation: { type: "string" },
             acceptedAnswers: { type: "array", items: { type: "string" } },
           },
-          required: ["type", "prompt", "options", "correctIndex", "answer", "hint", "acceptedAnswers"],
+          required: ["type", "prompt", "options", "correctIndex", "answer", "hint", "explanation", "acceptedAnswers"],
         },
       },
     },
@@ -319,6 +320,12 @@ function validateQuestions(questions, requestedTypes, count) {
     ) {
       return "A question did not include a valid hint or accepted answers.";
     }
+    if (
+      question.explanation !== undefined &&
+      (typeof question.explanation !== "string" || question.explanation.length > 400)
+    ) {
+      return "A question did not include a valid explanation.";
+    }
     if (!Array.isArray(question.options) || !Number.isInteger(question.correctIndex)) {
       return "A question had invalid answer options.";
     }
@@ -450,6 +457,7 @@ function validateNzEnglish(questions) {
       question.prompt,
       question.answer,
       question.hint,
+      question.explanation || "",
       ...(question.acceptedAnswers || []),
       ...(question.options || []),
     ];
@@ -482,6 +490,7 @@ function createPrompt(data) {
       "Do not create a Math practice prompt without an underscore blank or a valid COLUMN prompt.",
       "Put the exact numeric result in answer and add one to five exact valid answer phrasings to acceptedAnswers.",
       "Set options to [], correctIndex to 0, and provide a non-revealing clue in hint.",
+      "Provide a short, clear 1-sentence explanation in explanation explaining how to solve it or why the answer is correct.",
       "Avoid graphs, coordinate planes and gradient questions.",
       "Use NZ English spelling and terminology.",
       'Return only valid JSON with one top-level property named "questions".',
@@ -503,7 +512,8 @@ function createPrompt(data) {
     `Include exactly this many questions of each type: ${typeDistribution}.`,
     "Every question must test knowledge or understanding of the topic, not study habits.",
     "Avoid repeating questions. Use accurate facts and age-appropriate language.",
-    'Return only valid JSON with one top-level property named "questions". Each question must contain exactly "type", "prompt", "options", "correctIndex", "answer", "hint", and "acceptedAnswers". Do not use markdown fences or add commentary.',
+    'Return only valid JSON with one top-level property named "questions". Each question must contain exactly "type", "prompt", "options", "correctIndex", "answer", "hint", "explanation", and "acceptedAnswers". Do not use markdown fences or add commentary.',
+    "Always include a concise 1-sentence explanation in explanation explaining why the answer is correct.",
     "For Multiple choice, provide exactly four options with one correct answer. Set correctIndex to that answer's zero-based option index, set answer to exactly the same text as that option with no extra explanation, set hint to an empty string, and acceptedAnswers to [].",
     'For True or false, set options to ["True", "False"], set correctIndex to the correct option index, set answer to exactly "True" or "False" to match it, provide a short clue in hint, and set acceptedAnswers to [].',
     "For Short answer, set options to [], correctIndex to 0, provide a concise example answer, add one to five exact valid answer phrasings to acceptedAnswers, and provide a clue in hint that does not reveal the answer.",

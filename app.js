@@ -12,6 +12,7 @@
   const actionConfirmDialog = document.querySelector("#action-confirm-dialog");
   const outOfHeartsDialog = document.querySelector("#out-of-hearts-dialog");
   const resourceShopDialog = document.querySelector("#resource-shop-dialog");
+  const editSetDialog = document.querySelector("#edit-set-dialog");
   const devDialog = document.querySelector("#dev-dialog");
   const devAuthView = document.querySelector("#dev-auth-view");
   const devCommandView = document.querySelector("#dev-command-view");
@@ -79,7 +80,12 @@
   let toastTimeout;
   let pendingConfirmationAction = null;
   let devUnlocked = false;
+  let editingSetId = null;
   let calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  let setFilterQuery = "";
+  let setFilterYear = "";
+  let setFilterDifficulty = "";
+  let setSortOrder = "newest";
 
   function createEmptyData(walletId = createId()) {
     return {
@@ -918,6 +924,13 @@
         throw new Error("The question service returned an invalid hint. Please try again.");
       }
 
+      const explanation = typeof question.explanation === "string" && question.explanation.trim()
+        ? question.explanation.trim()
+        : "";
+      if (explanation.length > 400) {
+        throw new Error("The question service returned an invalid explanation. Please try again.");
+      }
+
       if (question.type === "Multiple choice") {
         if (
           !Array.isArray(question.options) ||
@@ -986,6 +999,7 @@
         correctIndex: question.correctIndex,
         answer: question.answer.trim(),
         hint,
+        explanation,
         acceptedAnswers,
       };
     });
@@ -1091,17 +1105,23 @@
     document.querySelector("#progress-fill").style.width = `${percent}%`;
     document.querySelector("#next-question").innerHTML =
       currentQuestion === total - 1 ? "Finish set <span>→</span>" : "Next question <span>→</span>";
+    const skipBtn = document.querySelector("#skip-question");
+    if (skipBtn) {
+      skipBtn.disabled = answered.has(currentQuestion) || sessionState.endedForHearts;
+    }
   }
 
-  async function submitQuestionAnswer(question, answer, localCorrect) {
+  async function submitQuestionAnswer(question, answer, localCorrect, { skipAiCheck = false } = {}) {
     if (answered.has(currentQuestion) || sessionState.answerPending || data.walletLocked) return;
     if (!verifyTokenIntegrity(0)) return;
 
     sessionState.answerPending = true;
     let correct = localCorrect;
     if (
+      !skipAiCheck &&
       !correct &&
       !CHOICE_TYPES.includes(question.type) &&
+      question.type !== "Flashcard" &&
       !(question.type === "Math practice" && parseColumnMathPrompt(question.prompt)) &&
       CHECK_ANSWER_API_URL
     ) {
@@ -1129,7 +1149,7 @@
 
     let awarded = false;
 
-    if (correct) {
+    if (correct && question.type !== "Flashcard") {
       if (sessionState.tokensEarnedInSession + 1 > sessionState.maxTokensForSession) {
         sessionState.answerPending = false;
         triggerAccountLock(
@@ -1169,9 +1189,17 @@
     }
     recordAnsweredQuestion(currentQuestion);
 
+    const explanationMarkup = question.explanation
+      ? `<p class="answer-explanation">${escapeHtml(question.explanation)}</p>`
+      : "";
     const feedback = questionCard.querySelector("#answer-feedback");
+    const correctLabel = awarded
+      ? "Correct! +1 token"
+      : question.type === "Flashcard"
+        ? "Nice! (Flashcards don’t award tokens)"
+        : "Correct!";
     feedback.className = `answer-feedback ${correct ? "answer-correct" : "answer-incorrect"}`;
-    feedback.innerHTML = `<strong>${correct ? (awarded ? "Correct! +1 token" : "Correct!") : data.hearts ? "Not quite. One heart lost." : "Not quite. You ran out of hearts."}</strong><span>Answer: ${escapeHtml(question.answer)}</span>`;
+    feedback.innerHTML = `<strong>${correct ? correctLabel : data.hearts ? "Not quite. One heart lost." : "Not quite. You ran out of hearts."}</strong><span>Answer: ${escapeHtml(question.answer)}</span>${explanationMarkup}`;
     updateProgress();
 
     if (!correct && data.hearts === 0) {
@@ -1182,9 +1210,29 @@
     return correct;
   }
 
+  function skipCurrentQuestion() {
+    if (!activeSet || !sessionState || sessionState.endedForHearts) return;
+    if (answered.has(currentQuestion)) {
+      moveToNextQuestion();
+      return;
+    }
+    const question = activeSet.questions[currentQuestion];
+    answered.add(currentQuestion);
+    sessionState.skipped.push(question);
+    showToast("Question skipped (no heart lost).");
+    if (currentQuestion === activeSet.questions.length - 1) {
+      finishSession();
+      return;
+    }
+    currentQuestion += 1;
+    renderQuestion();
+    questionCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
   function renderQuestion() {
     const question = activeSet.questions[currentQuestion];
     const questionIndex = currentQuestion + 1;
+    const isFlagged = sessionState.flaggedQuestions.has(currentQuestion);
     let answerMarkup = "";
 
     if (CHOICE_TYPES.includes(question.type)) {
@@ -1202,6 +1250,28 @@
           <button class="primary-button" id="check-answer" type="button">Check answer <span>→</span></button>
         </div>
       `;
+    } else if (question.type === "Flashcard") {
+      answerMarkup = `
+        <div class="flashcard-stage">
+          <button class="flashcard-card" id="flashcard-toggle" type="button" aria-label="Flip flashcard">
+            <div class="flashcard-inner">
+              <div class="flashcard-face flashcard-front">
+                <span class="flashcard-label">Prompt (click to flip)</span>
+                <p class="flashcard-text">${escapeHtml(question.prompt)}</p>
+              </div>
+              <div class="flashcard-face flashcard-back">
+                <span class="flashcard-label">Answer</span>
+                <p class="flashcard-text">${escapeHtml(question.answer)}</p>
+                ${question.explanation ? `<small class="flashcard-explanation">${escapeHtml(question.explanation)}</small>` : ""}
+              </div>
+            </div>
+          </button>
+          <div class="flashcard-actions hidden" id="flashcard-grade-actions">
+            <button class="danger-button" id="flashcard-missed" type="button">Still learning</button>
+            <button class="primary-button" id="flashcard-got-it" type="button">Got it!</button>
+          </div>
+        </div>
+      `;
     } else {
       const placeholder = question.type === "Fill in the blank" ? "Type your answer here…" : "Write what you remember…";
       answerMarkup = `
@@ -1213,10 +1283,18 @@
     }
 
     questionCard.innerHTML = `
-      <div class="question-meta"><span class="question-type-badge">${escapeHtml(question.type)}</span><span>Question ${questionIndex}</span></div>
-      ${question.type === "Math practice"
-        ? `<div class="question-prompt math-equation">${renderMathPrompt(question)}</div>`
-        : `<p class="question-prompt">${escapeHtml(question.prompt)}</p>`}
+      <div class="question-meta">
+        <span class="question-type-badge">${escapeHtml(question.type)}</span>
+        <span>Question ${questionIndex}</span>
+        <button class="flag-question-btn ${isFlagged ? "is-flagged" : ""}" id="flag-question" type="button" aria-pressed="${isFlagged}">
+          ${isFlagged ? "⚑ Flagged" : "⚐ Flag"}
+        </button>
+      </div>
+      ${question.type === "Flashcard"
+        ? ""
+        : question.type === "Math practice"
+          ? `<div class="question-prompt math-equation">${renderMathPrompt(question)}</div>`
+          : `<p class="question-prompt">${escapeHtml(question.prompt)}</p>`}
       ${answerMarkup}
       <div class="question-help">
         <button class="hint-button" id="use-hint" type="button">💡 Use a hint</button>
@@ -1224,6 +1302,47 @@
       </div>
       <div class="answer-feedback hidden" id="answer-feedback" aria-live="polite"></div>
     `;
+
+    const flagButton = questionCard.querySelector("#flag-question");
+    if (flagButton) {
+      flagButton.addEventListener("click", () => {
+        if (sessionState.flaggedQuestions.has(currentQuestion)) {
+          sessionState.flaggedQuestions.delete(currentQuestion);
+          flagButton.classList.remove("is-flagged");
+          flagButton.setAttribute("aria-pressed", "false");
+          flagButton.textContent = "⚐ Flag";
+        } else {
+          sessionState.flaggedQuestions.add(currentQuestion);
+          flagButton.classList.add("is-flagged");
+          flagButton.setAttribute("aria-pressed", "true");
+          flagButton.textContent = "⚑ Flagged";
+          showToast("Question flagged for review.");
+        }
+      });
+    }
+
+    const flashcardToggle = questionCard.querySelector("#flashcard-toggle");
+    if (flashcardToggle) {
+      const gradeActions = questionCard.querySelector("#flashcard-grade-actions");
+      flashcardToggle.addEventListener("click", () => {
+        flashcardToggle.classList.toggle("is-flipped");
+        if (gradeActions && !answered.has(currentQuestion)) {
+          gradeActions.classList.remove("hidden");
+        }
+      });
+      questionCard.querySelector("#flashcard-got-it")?.addEventListener("click", async () => {
+        if (answered.has(currentQuestion)) return;
+        questionCard.querySelector("#flashcard-got-it").disabled = true;
+        questionCard.querySelector("#flashcard-missed").disabled = true;
+        await submitQuestionAnswer(question, "Got it", true, { skipAiCheck: true });
+      });
+      questionCard.querySelector("#flashcard-missed")?.addEventListener("click", async () => {
+        if (answered.has(currentQuestion)) return;
+        questionCard.querySelector("#flashcard-got-it").disabled = true;
+        questionCard.querySelector("#flashcard-missed").disabled = true;
+        await submitQuestionAnswer(question, "Still learning", false, { skipAiCheck: true });
+      });
+    }
 
     questionCard.querySelectorAll(".answer-option").forEach((button) => {
       button.addEventListener("click", async () => {
@@ -1345,8 +1464,10 @@
       correctCount: 0,
       scoredCount: 0,
       tokensEarnedInSession: 0,
-      maxTokensForSession: activeSet.questions.length,
+      maxTokensForSession: activeSet.questions.filter((q) => q.type !== "Flashcard").length,
       mistakes: [],
+      skipped: [],
+      flaggedQuestions: new Set(),
       completed: false,
       hintedQuestions: new Set(),
       endedForHearts: false,
@@ -1434,7 +1555,7 @@
       id: createId(),
       setId: activeSet.id,
       topic: activeSet.topic,
-      questionCount: answered.size,
+      questionCount: sessionState.scoredCount,
       correctCount: sessionState.correctCount,
       scoredCount: sessionState.scoredCount,
       completedAt: finishedAt,
@@ -1450,7 +1571,7 @@
     document.querySelector("#result-score").textContent = sessionState.scoredCount
       ? `${sessionState.correctCount}/${sessionState.scoredCount}`
       : "Not scored";
-    document.querySelector("#result-answered").textContent = answered.size;
+    document.querySelector("#result-answered").textContent = sessionState.scoredCount;
     document.querySelector("#result-streak").textContent = `${getStreaks().current} ${getStreaks().current === 1 ? "day" : "days"}`;
 
     const mistakes = document.querySelector("#result-mistakes");
@@ -1458,9 +1579,23 @@
       mistakes.innerHTML = `<p class="empty-note">No misses this time — lovely work!</p>`;
     } else {
       mistakes.innerHTML = sessionState.mistakes.map((question) => `
+        <article class="mistake-item"><p>${escapeHtml(question.prompt)}</p><small>Answer: ${escapeHtml(question.answer)}</small>${question.explanation ? `<small class="mistake-explanation">${escapeHtml(question.explanation)}</small>` : ""}</article>
+      `).join("");
+    }
+
+    const flaggedPanel = document.querySelector("#flagged-review-panel");
+    const flaggedContainer = document.querySelector("#result-flagged");
+    const flaggedList = [...sessionState.flaggedQuestions]
+      .sort((a, b) => a - b)
+      .map((index) => activeSet.questions[index])
+      .filter(Boolean);
+    if (flaggedPanel && flaggedContainer) {
+      flaggedPanel.classList.toggle("hidden", flaggedList.length === 0);
+      flaggedContainer.innerHTML = flaggedList.map((question) => `
         <article class="mistake-item"><p>${escapeHtml(question.prompt)}</p><small>Answer: ${escapeHtml(question.answer)}</small></article>
       `).join("");
     }
+
     renderAll();
     showPage("results");
   }
@@ -1468,7 +1603,7 @@
   function moveToNextQuestion() {
     if (!activeSet || sessionState.endedForHearts) return;
     if (!answered.has(currentQuestion)) {
-      showToast("Answer this question before moving on.");
+      showToast("Answer this question (or skip it) before moving on.");
       return;
     }
     if (currentQuestion === activeSet.questions.length - 1) {
@@ -1534,6 +1669,99 @@
     topicInput.focus();
   }
 
+  function openEditSetDialog(set) {
+    if (!set || !Array.isArray(set.questions) || !set.questions.length || !editSetDialog) return;
+    editingSetId = set.id;
+    document.querySelector("#edit-set-title").textContent = `Edit “${set.topic}”`;
+    const list = document.querySelector("#edit-questions-list");
+    list.innerHTML = set.questions.map((question, index) => `
+      <article class="edit-question-item" data-index="${index}">
+        <div class="edit-question-head">
+          <span class="question-type-badge">${escapeHtml(question.type)}</span>
+          <button class="danger-button compact-button edit-delete-question" type="button" data-delete-index="${index}">Delete</button>
+        </div>
+        <label class="field-group">
+          <span>Prompt</span>
+          <textarea class="edit-q-prompt" rows="2">${escapeHtml(question.prompt)}</textarea>
+        </label>
+        <label class="field-group">
+          <span>Answer</span>
+          <input class="edit-q-answer" type="text" value="${escapeHtml(question.answer)}" />
+        </label>
+        <label class="field-group">
+          <span>Explanation</span>
+          <input class="edit-q-explanation" type="text" value="${escapeHtml(question.explanation || "")}" placeholder="Optional 1-sentence explanation" />
+        </label>
+      </article>
+    `).join("");
+    editSetDialog.showModal();
+  }
+
+  function saveEditedSet() {
+    const set = data.savedSets.find((s) => s.id === editingSetId);
+    if (!set) {
+      editSetDialog.close();
+      return;
+    }
+    const items = [...document.querySelectorAll("#edit-questions-list .edit-question-item")];
+    if (!items.length) {
+      showToast("A set must keep at least one question.");
+      return;
+    }
+    const updatedQuestions = [];
+    for (const item of items) {
+      const idx = Number(item.dataset.index);
+      const original = set.questions[idx];
+      if (!original) continue;
+      const prompt = item.querySelector(".edit-q-prompt").value.trim();
+      const answer = item.querySelector(".edit-q-answer").value.trim();
+      const explanation = item.querySelector(".edit-q-explanation").value.trim();
+      if (!prompt || !answer) {
+        showToast("Each question needs a prompt and an answer.");
+        return;
+      }
+      updatedQuestions.push({
+        ...original,
+        prompt,
+        answer,
+        explanation,
+      });
+    }
+    set.questions = updatedQuestions;
+    set.count = updatedQuestions.length;
+    try {
+      persistData();
+      renderAll();
+      editSetDialog.close();
+      editingSetId = null;
+      showToast("Set updated.");
+    } catch (error) {
+      console.error("Could not save edited set.", error);
+      showToast("Could not save your edits.");
+    }
+  }
+
+  function getFilteredAndSortedSets() {
+    const query = setFilterQuery.trim().toLowerCase();
+    const filtered = data.savedSets.filter((set) => {
+      if (query && !String(set.topic || "").toLowerCase().includes(query)) return false;
+      if (setFilterYear && set.yearLevel !== setFilterYear) return false;
+      if (setFilterDifficulty && set.difficulty !== setFilterDifficulty) return false;
+      return true;
+    });
+    const sorted = [...filtered];
+    if (setSortOrder === "oldest") {
+      sorted.sort((a, b) => new Date(a.savedAt || a.createdAt || 0) - new Date(b.savedAt || b.createdAt || 0));
+    } else if (setSortOrder === "az") {
+      sorted.sort((a, b) => String(a.topic || "").localeCompare(String(b.topic || "")));
+    } else if (setSortOrder === "most") {
+      sorted.sort((a, b) => (b.questions?.length || 0) - (a.questions?.length || 0));
+    } else {
+      sorted.sort((a, b) => new Date(b.savedAt || b.createdAt || 0) - new Date(a.savedAt || a.createdAt || 0));
+    }
+    return sorted;
+  }
+
   function renderSavedSets() {
     const setList = document.querySelector("#set-list");
     document.querySelector("#saved-count").textContent = data.savedSets.length;
@@ -1542,11 +1770,17 @@
       return;
     }
 
-    setList.innerHTML = data.savedSets.map((set) => `
+    const setsToShow = getFilteredAndSortedSets();
+    if (!setsToShow.length) {
+      setList.innerHTML = `<div class="empty-state"><h2>No matching sets</h2><p>Try a different search or filter.</p></div>`;
+      return;
+    }
+
+    setList.innerHTML = setsToShow.map((set) => `
       <article class="saved-set-card">
         <div class="set-art" aria-hidden="true"></div><div class="set-card-copy"><p class="eyebrow">${escapeHtml(set.yearLevel || "Study set")}, ${escapeHtml((set.difficulty || "Steady").toLowerCase())} difficulty</p><h2>${escapeHtml(set.topic)}</h2><p>${set.questions.length ? `${set.questions.length} questions, saved ${formatDate(new Date(set.savedAt || set.createdAt || Date.now()))}` : "Saved before full sets were available"}</p></div>
         <div class="set-card-actions">
-          ${set.questions.length ? `<button class="primary-button compact-button" type="button" data-action="study" data-id="${escapeHtml(set.id)}">Study <span>→</span></button><button class="secondary-button compact-button" type="button" data-action="print" data-id="${escapeHtml(set.id)}">Print</button>` : ""}
+          ${set.questions.length ? `<button class="primary-button compact-button" type="button" data-action="study" data-id="${escapeHtml(set.id)}">Study <span>→</span></button><button class="secondary-button compact-button" type="button" data-action="edit" data-id="${escapeHtml(set.id)}">Edit</button><button class="secondary-button compact-button" type="button" data-action="print" data-id="${escapeHtml(set.id)}">Print</button>` : ""}
           <button class="secondary-button compact-button" type="button" data-action="remix" data-id="${escapeHtml(set.id)}">${set.questions.length ? "Remix" : "Make again"}</button>
           <button class="icon-button delete-set" type="button" data-action="delete" data-id="${escapeHtml(set.id)}" aria-label="Remove ${escapeHtml(set.topic)}">×</button>
         </div>
@@ -1766,16 +2000,16 @@
     }
   }
 
-function dismissDialogOnBackdrop(event) {
-  const dialog = event.currentTarget;
+  function dismissDialogOnBackdrop(event) {
+    const dialog = event.currentTarget;
     if (event.target !== dialog) return;
 
-  const bounds = dialog.getBoundingClientRect();
-  const clickIsInsideDialog =
-    event.clientX >= bounds.left &&
-    event.clientX <= bounds.right &&
-    event.clientY >= bounds.top &&
-    event.clientY <= bounds.bottom;
+    const bounds = dialog.getBoundingClientRect();
+    const clickIsInsideDialog =
+      event.clientX >= bounds.left &&
+      event.clientX <= bounds.right &&
+      event.clientY >= bounds.top &&
+      event.clientY <= bounds.bottom;
 
     if (!clickIsInsideDialog) {
       if (dialog === devDialog) {
@@ -1790,10 +2024,70 @@ function dismissDialogOnBackdrop(event) {
     dialog.addEventListener("click", dismissDialogOnBackdrop);
   });
 
+  // Global keyboard shortcuts (Admin console + Quiz shortcuts)
   document.addEventListener("keydown", (event) => {
     if ((event.ctrlKey || event.metaKey) && event.altKey && event.key.toLowerCase() === "d") {
       event.preventDefault();
       openDevDialog();
+      return;
+    }
+
+    // Quiz keyboard shortcuts only when quiz page is active and no dialog is open
+    const quizActive = document.querySelector("#quiz-page")?.classList.contains("active");
+    if (!quizActive || !activeSet || !sessionState || sessionState.endedForHearts) return;
+    if (document.querySelector("dialog[open]")) return;
+
+    const activeTag = document.activeElement?.tagName;
+    const isTyping = activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT";
+    if (isTyping) return;
+
+    const question = activeSet.questions[currentQuestion];
+    if (!question) return;
+    const key = event.key.toLowerCase();
+
+    if (key === "h" && !answered.has(currentQuestion)) {
+      const hintBtn = questionCard.querySelector("#use-hint");
+      if (hintBtn && !hintBtn.disabled) {
+        event.preventDefault();
+        hintBtn.click();
+      }
+      return;
+    }
+
+    if (key === "enter") {
+      if (answered.has(currentQuestion)) {
+        event.preventDefault();
+        moveToNextQuestion();
+      }
+      return;
+    }
+
+    if (!answered.has(currentQuestion) && question.type === "Multiple choice") {
+      const map = { "1": 0, "2": 1, "3": 2, "4": 3, "a": 0, "b": 1, "c": 2, "d": 3 };
+      if (key in map) {
+        const optionBtn = questionCard.querySelector(`.answer-option[data-option="${map[key]}"]`);
+        if (optionBtn && !optionBtn.hidden && !optionBtn.disabled) {
+          event.preventDefault();
+          optionBtn.click();
+        }
+      }
+      return;
+    }
+
+    if (!answered.has(currentQuestion) && question.type === "True or false") {
+      if (key === "t") {
+        const trueBtn = questionCard.querySelector('.answer-option[data-option="0"]');
+        if (trueBtn && !trueBtn.disabled) {
+          event.preventDefault();
+          trueBtn.click();
+        }
+      } else if (key === "f") {
+        const falseBtn = questionCard.querySelector('.answer-option[data-option="1"]');
+        if (falseBtn && !falseBtn.disabled) {
+          event.preventDefault();
+          falseBtn.click();
+        }
+      }
     }
   });
 
@@ -1852,28 +2146,21 @@ function dismissDialogOnBackdrop(event) {
     });
   }
 
-  if (devMinimizeBtn) {
-    devMinimizeBtn.addEventListener("click", minimizeDevDialog);
-  }
+  if (devMinimizeBtn) devMinimizeBtn.addEventListener("click", minimizeDevDialog);
   if (devCloseBtn) {
     devCloseBtn.addEventListener("click", () => {
       devDialog.close();
       if (devDockTab) devDockTab.hidden = true;
     });
   }
-  if (devDockTab) {
-    devDockTab.addEventListener("click", restoreDevDialog);
-  }
+  if (devDockTab) devDockTab.addEventListener("click", restoreDevDialog);
   if (devDialog) {
     devDialog.addEventListener("cancel", (event) => {
       event.preventDefault();
       minimizeDevDialog();
     });
   }
-
-  if (devLockBtn) {
-    devLockBtn.addEventListener("click", lockDevConsole);
-  }
+  if (devLockBtn) devLockBtn.addEventListener("click", lockDevConsole);
 
   document.addEventListener("click", (event) => {
     const button = event.target instanceof Element ? event.target.closest("[data-page]") : null;
@@ -1882,6 +2169,43 @@ function dismissDialogOnBackdrop(event) {
 
   document.querySelector("#study-form").addEventListener("submit", createStudySet);
   document.querySelector("#next-question").addEventListener("click", moveToNextQuestion);
+  document.querySelector("#skip-question")?.addEventListener("click", skipCurrentQuestion);
+
+  // My sets search, filter, sort
+  document.querySelector("#sets-search")?.addEventListener("input", (event) => {
+    setFilterQuery = event.target.value;
+    renderSavedSets();
+  });
+  document.querySelector("#sets-filter-year")?.addEventListener("change", (event) => {
+    setFilterYear = event.target.value;
+    renderSavedSets();
+  });
+  document.querySelector("#sets-filter-difficulty")?.addEventListener("change", (event) => {
+    setFilterDifficulty = event.target.value;
+    renderSavedSets();
+  });
+  document.querySelector("#sets-sort")?.addEventListener("change", (event) => {
+    setSortOrder = event.target.value;
+    renderSavedSets();
+  });
+
+  // Edit set dialog events
+  document.querySelector("#cancel-edit-set")?.addEventListener("click", () => {
+    editingSetId = null;
+    editSetDialog.close();
+  });
+  document.querySelector("#save-edit-set")?.addEventListener("click", saveEditedSet);
+  document.querySelector("#edit-questions-list")?.addEventListener("click", (event) => {
+    const deleteBtn = event.target.closest(".edit-delete-question");
+    if (!deleteBtn) return;
+    const list = document.querySelector("#edit-questions-list");
+    if (list.querySelectorAll(".edit-question-item").length <= 1) {
+      showToast("A set must keep at least one question.");
+      return;
+    }
+    deleteBtn.closest(".edit-question-item")?.remove();
+  });
+
   document.querySelector("#end-quiz-from-hearts").addEventListener("click", () => {
     outOfHeartsDialog.close();
     finishSession();
@@ -1981,6 +2305,7 @@ function dismissDialogOnBackdrop(event) {
     const set = data.savedSets.find((savedSet) => savedSet.id === button.dataset.id);
     if (!set) return;
     if (button.dataset.action === "study" && set.questions.length) startSession(set);
+    if (button.dataset.action === "edit" && set.questions.length) openEditSetDialog(set);
     if (button.dataset.action === "print" && set.questions.length) printSet(set);
     if (button.dataset.action === "remix") setFormFromSavedSet(set);
     if (button.dataset.action === "delete") {

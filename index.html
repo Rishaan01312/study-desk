@@ -7,7 +7,7 @@
     <meta name="description" content="Make study sets, keep track of your progress, and build a study streak." />
     <title>Study Desk</title>
     <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
-    <link rel="stylesheet" href="styles.css?v=20261221" />
+    <link rel="stylesheet" href="styles.css?v=20261223" />
   </head>
   <body>
     <div class="app-shell">
@@ -103,7 +103,7 @@
                     <label class="type-option"><input type="checkbox" name="questionType" value="Flashcard" /><span>Flashcards</span></label>
                     <label class="type-option"><input type="checkbox" name="questionType" value="Math practice" /><span>Math practice</span></label>
                   </div>
-                  <small class="field-hint">Answer each question to earn tokens, use hints, and protect your hearts.</small>
+                  <small class="field-hint">Answer each question to earn tokens, use hints, and protect your hearts. Flashcards are for self-study and don’t award tokens.</small>
                 </fieldset>
                 <div class="form-row form-bottom">
                   <div class="field-group">
@@ -115,7 +115,6 @@
               </form>
               <p class="form-error" id="form-error" role="alert"></p>
             </section>
-
           </section>
 
           <section class="page quiz-page" id="quiz-page" aria-labelledby="session-title">
@@ -137,7 +136,13 @@
                 <div class="progress-track"><span id="progress-fill"></span></div>
               </div>
               <div class="question-card" id="question-card"></div>
-              <div class="session-footer"><span class="gentle-note">Take your time.</span><button class="primary-button next-button" id="next-question" type="button">Next question <span>→</span></button></div>
+              <div class="session-footer">
+                <span class="gentle-note" id="keyboard-hint">Shortcuts: 1–4 or A–D, T/F, H for hint, Enter to continue.</span>
+                <div class="session-footer-actions">
+                  <button class="secondary-button skip-button" id="skip-question" type="button">Skip</button>
+                  <button class="primary-button next-button" id="next-question" type="button">Next question <span>→</span></button>
+                </div>
+              </div>
             </section>
           </section>
 
@@ -149,11 +154,34 @@
               <article class="result-stat result-streak"><div><strong id="result-streak">0 days</strong><small>current streak</small></div></article>
             </div>
             <section class="panel result-review"><div class="section-heading"><div><h2>Questions to revisit</h2></div></div><div id="result-mistakes"></div></section>
+            <section class="panel result-review hidden" id="flagged-review-panel"><div class="section-heading"><div><h2>Flagged questions</h2></div></div><div id="result-flagged"></div></section>
             <div class="result-actions"><button class="primary-button" id="result-remix" type="button">Make another set <span>→</span></button><button class="secondary-button" type="button" data-page="home">Back to home</button></div>
           </section>
 
           <section class="page" id="sets-page" aria-labelledby="sets-title">
             <div class="page-heading"><p class="eyebrow">Library</p><h1 id="sets-title">My sets</h1><p>Your saved study sets.</p></div>
+            <div class="sets-toolbar" id="sets-toolbar">
+              <input class="sets-search" id="sets-search" type="search" placeholder="Search sets by topic…" aria-label="Search saved sets" />
+              <div class="sets-filters">
+                <select id="sets-filter-year" aria-label="Filter by year level">
+                  <option value="">All years</option>
+                  <option value="Year 7">Year 7</option><option value="Year 8">Year 8</option><option value="Year 9">Year 9</option>
+                  <option value="Year 10">Year 10</option><option value="Year 11">Year 11</option><option value="Year 12">Year 12</option><option value="Year 13">Year 13</option>
+                </select>
+                <select id="sets-filter-difficulty" aria-label="Filter by difficulty">
+                  <option value="">All difficulties</option>
+                  <option value="Gentle">Gentle</option>
+                  <option value="Steady">Steady</option>
+                  <option value="Stretch">Stretch</option>
+                </select>
+                <select id="sets-sort" aria-label="Sort saved sets">
+                  <option value="newest">Newest first</option>
+                  <option value="oldest">Oldest first</option>
+                  <option value="az">Topic A–Z</option>
+                  <option value="most">Most questions</option>
+                </select>
+              </div>
+            </div>
             <div class="set-list" id="set-list"></div>
           </section>
 
@@ -298,12 +326,40 @@
       </div>
       <form method="dialog"><button class="primary-button dialog-done">Done</button></form>
     </dialog>
+
+    <dialog class="settings-dialog edit-set-dialog" id="edit-set-dialog" aria-labelledby="edit-set-title">
+      <form method="dialog" class="dialog-close-row"><button class="icon-button" aria-label="Close edit set">×</button></form>
+      <p class="eyebrow">Edit set</p>
+      <h2 id="edit-set-title">Edit questions</h2>
+      <p class="dialog-copy">Update prompts, answers, or explanations, or remove individual questions from this set.</p>
+      <div class="edit-questions-list" id="edit-questions-list"></div>
+      <div class="dialog-actions edit-set-actions">
+        <button class="secondary-button" id="cancel-edit-set" type="button">Cancel</button>
+        <button class="primary-button" id="save-edit-set" type="button">Save changes</button>
+      </div>
+    </dialog>
+
     <dialog class="settings-dialog update-log-dialog" id="update-log-dialog">
       <form method="dialog" class="dialog-close-row"><button class="icon-button" aria-label="Close update log">×</button></form>
       <p class="eyebrow">Release history</p>
       <h2>Study Desk updates</h2>
       <p class="dialog-copy">A dated summary of what’s new.</p>
       <ol class="update-log-list">
+        <li>
+          <time datetime="2026-12-23">23 December 2026</time>
+          <div>
+            <h3>Learning & quiz polish</h3>
+            <ul>
+              <li>Added keyboard shortcuts during quizzes (1–4 / A–D, T/F, H for hint, Enter to continue).</li>
+              <li>Added 1-sentence explanations in answer feedback.</li>
+              <li>Added search, year/difficulty filtering, and sorting to My sets.</li>
+              <li>Added edit and delete controls for individual questions inside saved sets.</li>
+              <li>Added interactive 3D flip flashcards with self-grading ("Got it" / "Still learning").</li>
+              <li>Added Skip and Flag buttons during quizzes.</li>
+              <li>Bumped asset cache-busting versions.</li>
+            </ul>
+          </div>
+        </li>
         <li>
           <time datetime="2026-12-21">21 December 2026</time>
           <div>
@@ -489,7 +545,7 @@
       <span class="dev-dock-expand" aria-hidden="true">↗</span>
     </button>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script src="assets/config.js?v=20261221"></script>
-    <script src="app.js?v=20261221"></script>
+    <script src="assets/config.js?v=20261223"></script>
+    <script src="app.js?v=20261223"></script>
   </body>
 </html>
