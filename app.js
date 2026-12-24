@@ -1616,12 +1616,18 @@
   }
 
   function printSet(set) {
-    const questions = set.questions.map((question, index) => `
+    const questions = set.questions.map((question, index) => {
+      const columnPrompt = question.type === "Math practice" ? parseColumnMathPrompt(question.prompt) : null;
+      const promptText = columnPrompt
+        ? `${columnPrompt.left} ${columnPrompt.operation} ${columnPrompt.right}`
+        : question.prompt;
+      return `
       <article class="question">
-        <h2>${index + 1}. ${escapeHtml(question.prompt)}</h2>
+        <h2>${index + 1}. ${escapeHtml(promptText)}</h2>
         ${question.options.length ? `<ol type="A">${question.options.map((option) => `<li>${escapeHtml(option)}</li>`).join("")}</ol>` : ""}
       </article>
-    `).join("");
+    `;
+    }).join("");
     const answerKey = set.questions.map((question, index) =>
       `<li><strong>${index + 1}.</strong> ${escapeHtml(question.answer)}</li>`
     ).join("");
@@ -1720,11 +1726,26 @@
         showToast("Each question needs a prompt and an answer.");
         return;
       }
+      let updatedOptions = Array.isArray(original.options) ? [...original.options] : [];
+      let updatedCorrectIndex = original.correctIndex;
+      if (CHOICE_TYPES.includes(original.type)) {
+        const matchedIndex = getChoiceAnswerIndex(updatedOptions, answer);
+        if (matchedIndex !== -1) {
+          updatedCorrectIndex = matchedIndex;
+        } else if (original.type === "True or false") {
+          showToast("For True or false questions, the answer must be True or False.");
+          return;
+        } else if (updatedOptions.length > 0 && Number.isInteger(original.correctIndex) && updatedOptions[original.correctIndex] !== undefined) {
+          updatedOptions[original.correctIndex] = answer;
+        }
+      }
       updatedQuestions.push({
         ...original,
         prompt,
         answer,
         explanation,
+        options: updatedOptions,
+        correctIndex: updatedCorrectIndex,
       });
     }
     set.questions = updatedQuestions;
@@ -1831,7 +1852,7 @@
       const frozen = data.streakFreezeDates.includes(key);
       const markText = repaired ? " Streak repair used." : frozen ? " Streak freeze used." : "";
       const label = `${formatDate(date, { weekday: "long", day: "numeric", month: "long" })}: ${count} ${count === 1 ? "question" : "questions"} answered.${markText}`;
-      return `<div class="calendar-day ${inMonth ? "" : "outside-month"} ${key === today ? "is-today" : ""} ${repairable ? "repairable" : ""} ${repaired ? "streak-repaired" : ""} ${frozen ? "streak-frozen" : ""}" role="gridcell" aria-label="${label}" title="${label}">
+      return `<div class="calendar-day ${inMonth ? "" : "outside-month"} ${key === today ? "is-today" : ""} ${repairable ? "repairable" : ""} ${repaired ? "streak-repaired" : ""} ${frozen ? "streak-frozen" : ""}" role="gridcell" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">
         <span class="calendar-date">${date.getDate()}</span>${renderBadgeIcon(level)}${count ? `<small>${count} ${count === 1 ? "Q" : "Qs"}</small>` : '<span class="calendar-count-empty" aria-hidden="true"></span>'}${renderStreakMark(key)}${repairable ? `<button class="calendar-repair" type="button" data-repair-date="${key}" aria-label="Repair streak for ${formatDate(date)}">Repair</button>` : ""}
       </div>`;
     }).join("");
@@ -2055,6 +2076,7 @@
     }
 
     if (key === "enter") {
+      if (activeTag === "BUTTON" || activeTag === "A") return;
       if (answered.has(currentQuestion)) {
         event.preventDefault();
         moveToNextQuestion();

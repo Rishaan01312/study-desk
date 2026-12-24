@@ -12,6 +12,11 @@
   --pink: #fff0f5;
   --mint: #eaf8f0;
   --yellow: #fff7db;
+  --bg: var(--page);
+  --surface: var(--paper);
+  --surface-alt: #f7f4ff;
+  --text: var(--ink);
+  --border: var(--line);
   --font: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
   --display: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
 }
@@ -2195,6 +2200,11 @@ html[data-theme="dark"] {
   --pink: #3a2630;
   --mint: #24372d;
   --yellow: #3a3421;
+  --bg: var(--page);
+  --surface: var(--paper);
+  --surface-alt: #272136;
+  --text: var(--ink);
+  --border: var(--line);
 }
 
 html[data-theme="dark"] body,
