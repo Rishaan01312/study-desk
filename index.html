@@ -7,6 +7,7 @@
     <meta name="description" content="Make study sets, keep track of your progress, and build a study streak." />
     <title>Study Desk</title>
     <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
+    <link rel="manifest" href="manifest.webmanifest" />
     <link rel="stylesheet" href="styles.css?v=8" />
   </head>
   <body>
@@ -339,9 +340,12 @@
           <div>
             <h3>Mobile layout, dark mode, and storage fixes</h3>
             <ul>
-              <li>Added a dedicated update log button to the mobile top bar and added <code>viewport-fit=cover</code> for notched displays.</li>
-              <li>Improved mobile layout and flashcards (pinned delete buttons, tighter padding/safe-area offsets, wrapped dialog buttons, and CSS Grid flashcards to prevent overflow).</li>
-              <li>Fixed dark-mode styling for the settings button and calendar, added <code>localStorage</code> error handling during purchases, and cleaned up fetch handler formatting.</li>
+              <li>Added <code>viewport-fit=cover</code> for notched mobile displays.</li>
+              <li>Fixed dark-mode styling for the settings button and outside-month calendar days.</li>
+              <li>Improved mobile layout: pinned card delete buttons to the top-right, tightened sticky toolbar padding and safe-area offsets, fixed quiz panel padding on narrow phones, and wrapped dialog action buttons on small screens.</li>
+              <li>Switched flashcards to CSS Grid so long content expands instead of overflowing.</li>
+              <li>Added error handling around storage saves during purchases to prevent uncaught errors when <code>localStorage</code> is full.</li>
+              <li>Cleaned up indentation in the fetch handler.</li>
             </ul>
           </div>
         </li>

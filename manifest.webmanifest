@@ -1,0 +1,18 @@
+{
+  "name": "Study Desk",
+  "short_name": "Study Desk",
+  "description": "Make study sets, keep track of your progress, and build a study streak.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fffaf4",
+  "theme_color": "#fffaf4",
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
