@@ -2055,7 +2055,6 @@ button:disabled {
   .main-content { padding-right: 4%; padding-left: 4%; }
   .welcome-art { transform: scale(.85); transform-origin: center right; }
   .home-columns { grid-template-columns: 1fr; }
-  .set-card-actions { flex-wrap: wrap; justify-content: flex-end; }
 }
 
 @media (max-width: 720px) {
@@ -2155,10 +2154,6 @@ button:disabled {
   .summary-card { min-height: 104px; grid-template-columns: 1fr; gap: 4px; padding: 10px; }
   .summary-card>span { grid-row: auto; }
   .result-actions { flex-wrap: wrap; }
-  .saved-set-card { align-items: flex-start; flex-wrap: wrap; padding: 13px; }
-  .set-art { width: 40px; height: 40px; }
-  .set-card-copy { flex: 1; padding-top: 2px; }
-  .set-card-actions { width: 100%; justify-content: flex-start; margin: 0; }
   .calendar-grid { gap: 4px; }
   .calendar-day { min-height: 43px; border-radius: 9px; font-size: 11px; }
   .calendar-day small { font-size: 8px; }
@@ -3412,9 +3407,10 @@ html[data-theme="dark"] .dev-dock-tab:hover {
 .sets-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
   align-items: center;
   margin-bottom: 20px;
+  background: transparent;
 }
 
 .sets-search {
@@ -3430,17 +3426,27 @@ html[data-theme="dark"] .dev-dock-tab:hover {
 
 .sets-filters {
   display: flex;
-  flex-wrap: wrap;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
   gap: 8px;
 }
 
 .sets-filters select {
+  flex: 1 1 0;
+  min-width: 120px;
   padding: 10px 12px;
   border-radius: 12px;
   border: 1px solid var(--border, #e5ddd3);
   background: var(--surface, #ffffff);
   color: var(--text, #2b2430);
   font: inherit;
+}
+
+.sets-io-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+  align-items: center;
 }
 
 .session-footer-actions {
@@ -3509,6 +3515,7 @@ html[data-theme="dark"] .dev-dock-tab:hover {
 
 .flashcard-inner {
   position: relative;
+  display: grid;
   width: 100%;
   min-height: 210px;
   transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
@@ -3520,8 +3527,7 @@ html[data-theme="dark"] .dev-dock-tab:hover {
 }
 
 .flashcard-face {
-  position: absolute;
-  inset: 0;
+  grid-area: 1 / 1;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -3623,21 +3629,336 @@ html[data-theme="dark"] .dev-dock-tab:hover {
   gap: 10px;
 }
 
-@media (max-width: 640px) {
+/* =========================================================
+   Mobile, Tablet, Dark Mode & App Formatting Fixes
+   ========================================================= */
+
+/* Dark theme fix for mobile settings button & outside-month calendar cells */
+html[data-theme="dark"] .settings-mobile {
+  border-color: var(--line);
+  background: #30293a;
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .calendar-day.outside-month {
+  border-color: transparent;
+  background: transparent;
+}
+
+/* Tablet & medium-width screens: pin × delete button and wrap actions cleanly */
+@media (max-width: 1050px) {
+  .saved-set-card {
+    position: relative;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    padding-right: 48px;
+  }
+
+  .set-card-copy {
+    flex: 1 1 200px;
+    padding-top: 2px;
+  }
+
+  .set-card-actions {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 6px;
+    margin: 4px 0 0;
+  }
+
+  .set-card-actions .compact-button {
+    padding: 0 10px;
+    min-height: 36px;
+  }
+
+  .delete-set {
+    position: absolute;
+    top: 12px;
+    right: 10px;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+  }
+}
+
+/* Mobile sticky toolbar, safe areas, and narrow layout adjustments */
+@media (max-width: 720px) {
+  .topbar {
+    height: calc(59px + env(safe-area-inset-top));
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .quiz-page .session-panel {
+    padding: 18px 14px;
+  }
+
   .sets-toolbar {
-    flex-direction: column;
-    align-items: stretch;
+    position: sticky;
+    top: calc(59px + env(safe-area-inset-top));
+    z-index: 2;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: -1px -17px 14px;
+    padding: 12px 17px;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
   }
+
+  .sets-search {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+  }
+
   .sets-filters {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+    flex: 1 1 auto;
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 8px;
   }
+
+  .sets-filters select {
+    flex: 1 1 0;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .sets-io-actions {
+    flex: 0 0 auto;
+    width: auto;
+    justify-content: flex-end;
+  }
+
+  .saved-set-card {
+    padding: 13px;
+    padding-right: 48px;
+  }
+
+  .set-art {
+    width: 40px;
+    height: 40px;
+  }
+
   .session-footer {
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
   }
+
   .session-footer-actions {
+    width: 100%;
     justify-content: flex-end;
+  }
+
+  .gentle-note {
+    max-width: none;
+  }
+
+  .dialog-actions,
+  .edit-set-actions {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 520px) {
+  .sets-filters {
+    flex: 1 1 100%;
+  }
+
+  .sets-io-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 390px) {
+  .sets-toolbar {
+    margin: -1px -12px 14px;
+    padding: 12px;
+  }
+
+  .set-card-actions .compact-button {
+    flex: 1 1 auto;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+
+  .result-actions > *,
+  .dialog-actions > *,
+  .edit-set-actions > * {
+    flex: 1 1 auto;
+  }
+}
+
+/* =========================================================
+   Study Desk — Complete Mobile Display & CSS Bug Fixes
+   Paste this block at the bottom of styles.css (or load it
+   right after styles.css in index.html).
+   ========================================================= */
+
+/* 6. Prevent horizontal page scrolling without breaking position: sticky */
+.app-shell,
+.main-content {
+  overflow-x: clip;
+}
+
+/* 12. Dynamic viewport height for mobile browsers with collapsing toolbars */
+.app-shell,
+.main-wrap {
+  min-height: 100dvh;
+}
+
+/* 13. Wrap long wallet UUID on narrow screens */
+.account-lock-wallet code {
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+/* 14. Explicit front-face transform for iOS Safari 3D flashcard flip */
+.flashcard-front {
+  transform: rotateY(0deg);
+}
+
+/* 15. Use dynamic viewport height for dialogs so keyboards don't clip them */
+.settings-dialog,
+.confirm-dialog,
+.print-dialog {
+  max-height: min(90dvh, 700px);
+}
+
+.update-log-dialog {
+  max-height: min(85dvh, 760px);
+}
+
+/* 1. Prevent column math from overflowing narrow question cards */
+.column-math {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+/* 7. Notched landscape safe-area padding for mobile topbar & sticky toolbar */
+@media (max-width: 720px) {
+  .topbar {
+    padding-right: max(17px, env(safe-area-inset-right));
+    padding-left: max(17px, env(safe-area-inset-left));
+  }
+
+  .sets-toolbar {
+    padding-right: max(17px, env(safe-area-inset-right));
+    padding-left: max(17px, env(safe-area-inset-left));
+  }
+
+  /* 5. Allow quiz header action buttons to wrap on narrow phones */
+  .session-actions {
+    flex-wrap: wrap;
+  }
+
+  /* 11. Prevent iOS Safari auto-zoom on focused form controls (< 16px) */
+  input,
+  select,
+  textarea,
+  .field-group input,
+  .field-group select,
+  .settings-dialog select,
+  .sets-search,
+  .sets-filters select,
+  .short-answer-wrap textarea,
+  .edit-question-item textarea,
+  .edit-question-item input[type="text"],
+  .math-answer-input {
+    font-size: 16px;
+  }
+
+  /* 16. Larger mobile tap targets (minimum 40px) */
+  .settings-mobile {
+    width: 40px;
+    height: 40px;
+  }
+
+  .delete-set {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+/* 2, 3, 4, 9. Collapse multi-column grids and tighten calendar/week badges */
+@media (max-width: 520px) {
+  /* 2. Stack Create Set form bottom row */
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+
+  /* 3. Collapse results & progress summary cards to 1 column */
+  .results-stats,
+  .progress-summary {
+    grid-template-columns: 1fr;
+  }
+
+  /* 1. Slightly narrower digit boxes for column arithmetic on small phones */
+  .column-answer .math-answer-input {
+    width: 32px;
+    min-height: 38px;
+    padding: 4px;
+  }
+
+  .column-answer .math-sign-input {
+    width: 28px;
+  }
+
+  /* 4 & 9. Shrink streak marks so they don't overlap dates or gems */
+  .streak-mark {
+    top: 2px;
+    right: 2px;
+    width: 14px;
+    height: 14px;
+  }
+
+  .week-day .streak-mark {
+    top: 2px;
+    right: 2px;
+    width: 12px;
+    height: 12px;
+  }
+
+  .calendar-panel {
+    overflow-x: auto;
+  }
+
+  .calendar-repair {
+    padding: 2px 3px;
+    font-size: 7px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* 10. Stack admin console command form on very narrow phones */
+@media (max-width: 420px) {
+  #dev-command-form {
+    grid-template-columns: 1fr;
+  }
+
+  #dev-command-form .dialog-done {
+    width: 100%;
+  }
+}
+
+/* 8. Ensure 390px and below keep safe-area horizontal insets */
+@media (max-width: 390px) {
+  .topbar {
+    padding-right: max(11px, env(safe-area-inset-right));
+    padding-left: max(11px, env(safe-area-inset-left));
+  }
+
+  .sets-toolbar {
+    padding-right: max(12px, env(safe-area-inset-right));
+    padding-left: max(12px, env(safe-area-inset-left));
   }
 }

@@ -2,12 +2,12 @@
 <html lang="en-NZ">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#fffaf4" />
     <meta name="description" content="Make study sets, keep track of your progress, and build a study streak." />
     <title>Study Desk</title>
     <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
-    <link rel="stylesheet" href="styles.css?v=20261223" />
+    <link rel="stylesheet" href="styles.css?v=8" />
   </head>
   <body>
     <div class="app-shell">
@@ -37,6 +37,7 @@
           <button class="top-streak" type="button" data-page="progress" aria-label="View study streak">
             <strong id="top-streak">0-day</strong><small id="top-streak-label">streak</small>
           </button>
+          <button class="settings-mobile" id="open-update-log-mobile" type="button" aria-label="Open update log">✦</button>
           <button class="settings-mobile" id="open-settings-mobile" type="button" aria-label="Open settings">⚙</button>
         </header>
 
@@ -78,20 +79,11 @@
                   <label for="topic-input">Topic</label>
                   <input id="topic-input" name="topic" type="text" placeholder="Enter a topic. Be specific." maxlength="80" required />
                 </div>
-                <div class="form-row">
-                  <div class="field-group">
-                    <label for="year-level">Year level</label>
-                    <select id="year-level" name="yearLevel">
-                      <option value="Year 7">Year 7</option><option value="Year 8">Year 8</option><option value="Year 9">Year 9</option>
-                      <option value="Year 10">Year 10</option><option value="Year 11">Year 11</option><option value="Year 12">Year 12</option><option value="Year 13">Year 13</option>
-                    </select>
-                  </div>
-                  <div class="field-group">
-                    <label for="difficulty">Difficulty</label>
-                    <select id="difficulty" name="difficulty">
-                      <option value="Gentle">Gentle: ease me in</option><option value="Steady">Steady: just right</option><option value="Stretch">Stretch: challenge me</option>
-                    </select>
-                  </div>
+                <div class="field-group">
+                  <label for="difficulty">Difficulty</label>
+                  <select id="difficulty" name="difficulty">
+                    <option value="Gentle">Gentle: ease me in</option><option value="Steady">Steady: just right</option><option value="Stretch">Stretch: challenge me</option>
+                  </select>
                 </div>
                 <fieldset class="field-group question-types">
                   <legend>Question styles</legend>
@@ -122,6 +114,7 @@
               <div class="session-header">
                 <div><p class="eyebrow">Question set</p><h2 id="session-title">Study set</h2><p class="session-subtitle" id="session-subtitle"></p></div>
                 <div class="session-actions">
+                  <button class="secondary-button" id="read-aloud-toggle" type="button" aria-pressed="false" title="Read questions aloud">Read aloud: Off</button>
                   <button class="secondary-button" id="print-button" type="button">Print</button>
                   <button class="icon-button" id="close-session" type="button" aria-label="Back to home">×</button>
                 </div>
@@ -137,7 +130,7 @@
               </div>
               <div class="question-card" id="question-card"></div>
               <div class="session-footer">
-                <span class="gentle-note" id="keyboard-hint">Shortcuts: 1–4 or A–D, T/F, H for hint, Enter to continue.</span>
+                <span class="gentle-note" id="keyboard-hint">Shortcuts: 1–4 or A–D, T/F, Space to flip &amp; ←/→ or 1–2 for flashcards, H for hint, Enter to continue.</span>
                 <div class="session-footer-actions">
                   <button class="secondary-button skip-button" id="skip-question" type="button">Skip</button>
                   <button class="primary-button next-button" id="next-question" type="button">Next question <span>→</span></button>
@@ -163,11 +156,6 @@
             <div class="sets-toolbar" id="sets-toolbar">
               <input class="sets-search" id="sets-search" type="search" placeholder="Search sets by topic…" aria-label="Search saved sets" />
               <div class="sets-filters">
-                <select id="sets-filter-year" aria-label="Filter by year level">
-                  <option value="">All years</option>
-                  <option value="Year 7">Year 7</option><option value="Year 8">Year 8</option><option value="Year 9">Year 9</option>
-                  <option value="Year 10">Year 10</option><option value="Year 11">Year 11</option><option value="Year 12">Year 12</option><option value="Year 13">Year 13</option>
-                </select>
                 <select id="sets-filter-difficulty" aria-label="Filter by difficulty">
                   <option value="">All difficulties</option>
                   <option value="Gentle">Gentle</option>
@@ -180,6 +168,10 @@
                   <option value="az">Topic A–Z</option>
                   <option value="most">Most questions</option>
                 </select>
+              </div>
+              <div class="sets-io-actions">
+                <button class="secondary-button compact-button" id="import-sets-btn" type="button">Import JSON</button>
+                <input id="import-sets-input" type="file" accept=".json,application/json" hidden />
               </div>
             </div>
             <div class="set-list" id="set-list"></div>
@@ -310,9 +302,6 @@
     <dialog class="settings-dialog" id="settings-dialog">
       <form method="dialog" class="dialog-close-row"><button class="icon-button" aria-label="Close settings">×</button></form>
       <p class="eyebrow">Preferences</p><h2>Your settings</h2><p class="dialog-copy">Set your defaults and manage saved study data.</p>
-      <label class="field-group" for="default-year">Default year level
-        <select id="default-year"><option>Year 7</option><option>Year 8</option><option>Year 9</option><option>Year 10</option><option>Year 11</option><option>Year 12</option><option>Year 13</option></select>
-      </label>
       <label class="field-group" for="default-difficulty">Default difficulty
         <select id="default-difficulty"><option value="Gentle">Gentle</option><option value="Steady">Steady</option><option value="Stretch">Stretch</option></select>
       </label>
@@ -345,7 +334,33 @@
       <h2>Study Desk updates</h2>
       <p class="dialog-copy">A dated summary of what’s new.</p>
       <ol class="update-log-list">
-<li>
+        <li>
+          <time datetime="2026-12-27">27 December 2026</time>
+          <div>
+            <h3>Mobile layout, dark mode, and storage fixes</h3>
+            <ul>
+              <li>Added a dedicated update log button to the mobile top bar and added <code>viewport-fit=cover</code> for notched displays.</li>
+              <li>Improved mobile layout and flashcards (pinned delete buttons, tighter padding/safe-area offsets, wrapped dialog buttons, and CSS Grid flashcards to prevent overflow).</li>
+              <li>Fixed dark-mode styling for the settings button and calendar, added <code>localStorage</code> error handling during purchases, and cleaned up fetch handler formatting.</li>
+            </ul>
+          </div>
+        </li>
+        <li>
+          <time datetime="2026-12-26">26 December 2026</time>
+          <div>
+            <h3>Read aloud, JSON import/export, and quiz improvements</h3>
+            <ul>
+              <li>Removed the year level selector, filters, and settings across the app to streamline creating and browsing study sets.</li>
+              <li>Added a Read aloud toggle in the quiz header that uses your browser's speech synthesis to read prompts, column maths equations, and choice options in en-NZ, stopping automatically when you leave or finish a quiz.</li>
+              <li>Added an Export button to each saved set and an Import JSON button to the My sets toolbar so you can back up individual study sets and import them back without duplicating existing IDs.</li>
+              <li>Added flashcard keyboard shortcuts: Space to flip, plus 1 / ← for "Still learning" and 2 / → for "Got it!" once flipped, and updated the keyboard-hint text to match.</li>
+              <li>Made the My sets toolbar sticky below the top bar on mobile screens and added a "Clear filters" button when no sets match your search or filters.</li>
+              <li>Synced <code>acceptedAnswers</code> when editing non-choice questions so changing an answer replaces the old one instead of keeping it accepted.</li>
+              <li>Bumped asset cache-busting versions to <code>20261226</code>.</li>
+            </ul>
+          </div>
+        </li>
+        <li>
           <time datetime="2026-12-24">24 December 2026</time>
           <div>
             <h3>Bug fixes and dark theme polish</h3>
@@ -569,7 +584,7 @@
       <span class="dev-dock-expand" aria-hidden="true">↗</span>
     </button>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script src="assets/config.js?v=20261223"></script>
-    <script src="app.js?v=20261223"></script>
+    <script src="assets/config.js?v=8"></script>
+    <script src="app.js?v=8"></script>
   </body>
 </html>

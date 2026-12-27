@@ -83,9 +83,9 @@
   let editingSetId = null;
   let calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   let setFilterQuery = "";
-  let setFilterYear = "";
   let setFilterDifficulty = "";
   let setSortOrder = "newest";
+  let readAloudEnabled = false;
 
   function createEmptyData(walletId = createId()) {
     return {
@@ -107,7 +107,7 @@
       streakFreezeDates: [],
       streakRepairedDates: [],
       nextHeartAt: null,
-      settings: { defaultYearLevel: "Year 9", defaultDifficulty: "Steady", theme: "light" },
+      settings: { defaultDifficulty: "Steady", theme: "light" },
     };
   }
 
@@ -304,6 +304,53 @@
 
   function formatDate(date, options = { day: "numeric", month: "short", year: "numeric" }) {
     return new Intl.DateTimeFormat("en-NZ", options).format(date);
+  }
+
+  function stopSpeech() {
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+  }
+
+  function speakQuestion(question) {
+    if (!readAloudEnabled || !question || !("speechSynthesis" in window)) return;
+    stopSpeech();
+    const columnPrompt = question.type === "Math practice" ? parseColumnMathPrompt(question.prompt) : null;
+    let spoken = columnPrompt
+      ? `${columnPrompt.left} ${columnPrompt.operation === "+" ? "plus" : "minus"} ${columnPrompt.right}`
+      : question.prompt.replace(/_____/g, "blank");
+    if (CHOICE_TYPES.includes(question.type) && Array.isArray(question.options) && question.options.length) {
+      const optionsText = question.options
+        .map((opt, idx) => (question.type === "True or false" ? opt : `${String.fromCharCode(65 + idx)}: ${opt}`))
+        .join(". ");
+      spoken += `. Options: ${optionsText}`;
+    }
+    const utterance = new SpeechSynthesisUtterance(spoken);
+    utterance.lang = "en-NZ";
+    window.speechSynthesis.speak(utterance);
+  }
+
+  function toggleReadAloud() {
+    if (!("speechSynthesis" in window)) {
+      showToast("Read aloud is not supported in this browser.");
+      return;
+    }
+    readAloudEnabled = !readAloudEnabled;
+    const btn = document.querySelector("#read-aloud-toggle");
+    if (btn) {
+      btn.setAttribute("aria-pressed", String(readAloudEnabled));
+      btn.textContent = readAloudEnabled ? "Read aloud: On" : "Read aloud: Off";
+    }
+    if (readAloudEnabled) {
+      const quizActive = document.querySelector("#quiz-page")?.classList.contains("active");
+      if (quizActive && activeSet && activeSet.questions[currentQuestion]) {
+        speakQuestion(activeSet.questions[currentQuestion]);
+      }
+      showToast("Read aloud enabled.");
+    } else {
+      stopSpeech();
+      showToast("Read aloud turned off.");
+    }
   }
 
   function showToast(message) {
@@ -580,7 +627,13 @@
     if (resource === "darkTheme") data.darkThemeUnlocked = true;
 
     syncTokenAudit();
-    persistData();
+    try {
+      persistData();
+    } catch (error) {
+      console.error("Could not save your purchase.", error);
+      showToast("Your purchase could not be saved on this device.");
+      return;
+    }
     renderResources();
     renderShop();
     if (quantity === "refill") {
@@ -654,7 +707,8 @@
     if (window.location.hash !== `#${page}`) {
       window.history.replaceState(null, "", `#${page}`);
     }
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    const scrollBehavior = window.matchMedia("(max-width: 720px)").matches ? "auto" : "smooth";
+    window.scrollTo({ top: 0, behavior: scrollBehavior });
   }
 
   function applyTheme(theme) {
@@ -1068,7 +1122,6 @@
         id: set.id,
         createdAt: set.createdAt || set.savedAt || new Date().toISOString(),
         topic: set.topic,
-        yearLevel: set.yearLevel,
         difficulty: set.difficulty,
         types: Array.isArray(set.types) ? set.types : [],
         questionCount: set.questions.length,
@@ -1443,6 +1496,7 @@
 
     updateProgress();
     renderResources();
+    speakQuestion(question);
   }
 
   function startSession(set) {
@@ -1475,7 +1529,7 @@
     document.querySelector("#session-title").textContent = `${activeSet.topic} practice`;
     const questionCount = activeSet.questions.length;
     document.querySelector("#session-subtitle").textContent =
-      `${activeSet.yearLevel}, ${getDifficultyDescription(activeSet.difficulty).toLowerCase()} difficulty, ${questionCount} ${questionCount === 1 ? "question" : "questions"}`;
+      `${getDifficultyDescription(activeSet.difficulty)} difficulty, ${questionCount} ${questionCount === 1 ? "question" : "questions"}`;
     sessionPanel.classList.remove("hidden");
     document.querySelector("#next-question").disabled = false;
     renderQuestion();
@@ -1495,7 +1549,6 @@
     const topic = topicInput.value.trim();
     const types = [...form.querySelectorAll('input[name="questionType"]:checked')].map((input) => input.value);
     const count = Number(document.querySelector("#question-count").value);
-    const yearLevel = document.querySelector("#year-level").value;
     const difficulty = document.querySelector("#difficulty").value;
 
     if (!topic) {
@@ -1520,8 +1573,8 @@
     submitLabel.textContent = "Making your questions…";
 
     try {
-      const generated = await requestQuestions({ topic, yearLevel, difficulty, types, count });
-      const set = { id: createId(), setId: generated.setId, topic, yearLevel, difficulty, types: generated.effectiveTypes, count, questions: generated.questions, createdAt: new Date().toISOString() };
+      const generated = await requestQuestions({ topic, difficulty, types, count });
+      const set = { id: createId(), setId: generated.setId, topic, difficulty, types: generated.effectiveTypes, count, questions: generated.questions, createdAt: new Date().toISOString() };
       data.savedSets.unshift({ ...structuredClone(set), savedAt: new Date().toISOString() });
       try {
         persistData();
@@ -1534,7 +1587,6 @@
       renderAll();
       startSession(set);
       form.reset();
-      document.querySelector("#year-level").value = data.settings.defaultYearLevel;
       document.querySelector("#difficulty").value = data.settings.defaultDifficulty;
       form.querySelector('input[value="Multiple choice"]').checked = true;
       form.querySelector('input[value="Short answer"]').checked = true;
@@ -1549,6 +1601,7 @@
 
   function finishSession() {
     if (!activeSet || !sessionState || sessionState.completed) return;
+    stopSpeech();
     sessionState.completed = true;
     const finishedAt = new Date().toISOString();
     data.history.unshift({
@@ -1632,7 +1685,7 @@
       `<li><strong>${index + 1}.</strong> ${escapeHtml(question.answer)}</li>`
     ).join("");
     document.querySelector("#print-content").innerHTML = `
-      <header class="print-heading"><h1>${escapeHtml(set.topic)}</h1><p>${escapeHtml(set.yearLevel)}, ${escapeHtml((set.difficulty || "Steady").toLowerCase())} difficulty, ${set.questions.length} questions</p></header>
+      <header class="print-heading"><h1>${escapeHtml(set.topic)}</h1><p>${escapeHtml(set.difficulty || "Steady")} difficulty, ${set.questions.length} questions</p></header>
       ${questions}
       <section class="answer-key"><h2>Answer key</h2><ol>${answerKey}</ol></section>
     `;
@@ -1642,16 +1695,9 @@
   function setFormFromSavedSet(set) {
     if (!set) return;
     topicInput.value = set.topic;
-    const yearSelect = document.querySelector("#year-level");
     const difficultySelect = document.querySelector("#difficulty");
     const countInput = document.querySelector("#question-count");
-    const yearLevels = [...yearSelect.options].map((option) => option.value);
     const difficulties = [...difficultySelect.options].map((option) => option.value);
-    yearSelect.value = yearLevels.includes(set.yearLevel)
-      ? set.yearLevel
-      : yearLevels.includes(data.settings.defaultYearLevel)
-        ? data.settings.defaultYearLevel
-        : yearLevels[0];
     difficultySelect.value = difficulties.includes(set.difficulty)
       ? set.difficulty
       : difficulties.includes(data.settings.defaultDifficulty)
@@ -1728,6 +1774,7 @@
       }
       let updatedOptions = Array.isArray(original.options) ? [...original.options] : [];
       let updatedCorrectIndex = original.correctIndex;
+      let updatedAcceptedAnswers = Array.isArray(original.acceptedAnswers) ? [...original.acceptedAnswers] : [];
       if (CHOICE_TYPES.includes(original.type)) {
         const matchedIndex = getChoiceAnswerIndex(updatedOptions, answer);
         if (matchedIndex !== -1) {
@@ -1738,6 +1785,11 @@
         } else if (updatedOptions.length > 0 && Number.isInteger(original.correctIndex) && updatedOptions[original.correctIndex] !== undefined) {
           updatedOptions[original.correctIndex] = answer;
         }
+      } else {
+        const answerChanged = normaliseWrittenAnswer(answer) !== normaliseWrittenAnswer(original.answer || "");
+        if (answerChanged || !updatedAcceptedAnswers.length) {
+          updatedAcceptedAnswers = [answer];
+        }
       }
       updatedQuestions.push({
         ...original,
@@ -1746,6 +1798,7 @@
         explanation,
         options: updatedOptions,
         correctIndex: updatedCorrectIndex,
+        acceptedAnswers: updatedAcceptedAnswers,
       });
     }
     set.questions = updatedQuestions;
@@ -1766,7 +1819,6 @@
     const query = setFilterQuery.trim().toLowerCase();
     const filtered = data.savedSets.filter((set) => {
       if (query && !String(set.topic || "").toLowerCase().includes(query)) return false;
-      if (setFilterYear && set.yearLevel !== setFilterYear) return false;
       if (setFilterDifficulty && set.difficulty !== setFilterDifficulty) return false;
       return true;
     });
@@ -1793,15 +1845,15 @@
 
     const setsToShow = getFilteredAndSortedSets();
     if (!setsToShow.length) {
-      setList.innerHTML = `<div class="empty-state"><h2>No matching sets</h2><p>Try a different search or filter.</p></div>`;
+      setList.innerHTML = `<div class="empty-state"><h2>No matching sets</h2><p>Try a different search or filter.</p><button class="secondary-button" id="clear-set-filters" type="button">Clear filters</button></div>`;
       return;
     }
 
     setList.innerHTML = setsToShow.map((set) => `
       <article class="saved-set-card">
-        <div class="set-art" aria-hidden="true"></div><div class="set-card-copy"><p class="eyebrow">${escapeHtml(set.yearLevel || "Study set")}, ${escapeHtml((set.difficulty || "Steady").toLowerCase())} difficulty</p><h2>${escapeHtml(set.topic)}</h2><p>${set.questions.length ? `${set.questions.length} questions, saved ${formatDate(new Date(set.savedAt || set.createdAt || Date.now()))}` : "Saved before full sets were available"}</p></div>
+        <div class="set-art" aria-hidden="true"></div><div class="set-card-copy"><p class="eyebrow">${escapeHtml(set.difficulty || "Steady")} difficulty</p><h2>${escapeHtml(set.topic)}</h2><p>${set.questions.length ? `${set.questions.length} questions, saved ${formatDate(new Date(set.savedAt || set.createdAt || Date.now()))}` : "Saved before full sets were available"}</p></div>
         <div class="set-card-actions">
-          ${set.questions.length ? `<button class="primary-button compact-button" type="button" data-action="study" data-id="${escapeHtml(set.id)}">Study <span>→</span></button><button class="secondary-button compact-button" type="button" data-action="edit" data-id="${escapeHtml(set.id)}">Edit</button><button class="secondary-button compact-button" type="button" data-action="print" data-id="${escapeHtml(set.id)}">Print</button>` : ""}
+          ${set.questions.length ? `<button class="primary-button compact-button" type="button" data-action="study" data-id="${escapeHtml(set.id)}">Study <span>→</span></button><button class="secondary-button compact-button" type="button" data-action="edit" data-id="${escapeHtml(set.id)}">Edit</button><button class="secondary-button compact-button" type="button" data-action="export" data-id="${escapeHtml(set.id)}">Export</button><button class="secondary-button compact-button" type="button" data-action="print" data-id="${escapeHtml(set.id)}">Print</button>` : ""}
           <button class="secondary-button compact-button" type="button" data-action="remix" data-id="${escapeHtml(set.id)}">${set.questions.length ? "Remix" : "Make again"}</button>
           <button class="icon-button delete-set" type="button" data-action="delete" data-id="${escapeHtml(set.id)}" aria-label="Remove ${escapeHtml(set.topic)}">×</button>
         </div>
@@ -1959,7 +2011,6 @@
   }
 
   function openSettings() {
-    document.querySelector("#default-year").value = data.settings.defaultYearLevel;
     document.querySelector("#default-difficulty").value = data.settings.defaultDifficulty;
     document.querySelector("#theme-select").value = data.settings.theme;
     settingsDialog.showModal();
@@ -1978,11 +2029,9 @@
       return;
     }
 
-    data.settings.defaultYearLevel = document.querySelector("#default-year").value;
     data.settings.defaultDifficulty = document.querySelector("#default-difficulty").value;
     data.settings.theme = themeSelect.value;
     applyTheme(data.settings.theme);
-    document.querySelector("#year-level").value = data.settings.defaultYearLevel;
     document.querySelector("#difficulty").value = data.settings.defaultDifficulty;
     try {
       persistData();
@@ -2006,7 +2055,6 @@
       answered = new Set();
       calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
       applyTheme("light");
-      document.querySelector("#year-level").value = data.settings.defaultYearLevel;
       document.querySelector("#difficulty").value = data.settings.defaultDifficulty;
       document.querySelector("#theme-select").value = "light";
       sessionPanel.classList.add("hidden");
@@ -2094,6 +2142,38 @@
         }
       }
       return;
+    }
+
+    if (question.type === "Flashcard") {
+      if (event.code === "Space" || key === " ") {
+        const flipBtn = questionCard.querySelector("#flashcard-toggle");
+        if (flipBtn) {
+          event.preventDefault();
+          flipBtn.click();
+        }
+        return;
+      }
+      if (!answered.has(currentQuestion)) {
+        const gradeActions = questionCard.querySelector("#flashcard-grade-actions");
+        if (gradeActions && !gradeActions.classList.contains("hidden")) {
+          if (key === "1" || event.key === "ArrowLeft") {
+            const missedBtn = questionCard.querySelector("#flashcard-missed");
+            if (missedBtn && !missedBtn.disabled) {
+              event.preventDefault();
+              missedBtn.click();
+            }
+            return;
+          }
+          if (key === "2" || event.key === "ArrowRight") {
+            const gotItBtn = questionCard.querySelector("#flashcard-got-it");
+            if (gotItBtn && !gotItBtn.disabled) {
+              event.preventDefault();
+              gotItBtn.click();
+            }
+            return;
+          }
+        }
+      }
     }
 
     if (!answered.has(currentQuestion) && question.type === "True or false") {
@@ -2198,10 +2278,6 @@
     setFilterQuery = event.target.value;
     renderSavedSets();
   });
-  document.querySelector("#sets-filter-year")?.addEventListener("change", (event) => {
-    setFilterYear = event.target.value;
-    renderSavedSets();
-  });
   document.querySelector("#sets-filter-difficulty")?.addEventListener("change", (event) => {
     setFilterDifficulty = event.target.value;
     renderSavedSets();
@@ -2303,6 +2379,102 @@
       finishSession();
     }
   });
+  function exportSetsToJson() {
+    if (!data.savedSets.length) {
+      showToast("You have no saved sets to export.");
+      return;
+    }
+    const payload = {
+      app: "Study Desk",
+      exportedAt: new Date().toISOString(),
+      savedSets: data.savedSets,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `study-desk-sets-${getDateKey()}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    showToast(`Exported ${data.savedSets.length} ${data.savedSets.length === 1 ? "set" : "sets"}.`);
+  }
+
+  async function importSetsFromFile(file) {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const rawSets = Array.isArray(parsed)
+        ? parsed
+        : Array.isArray(parsed?.savedSets)
+          ? parsed.savedSets
+          : null;
+      if (!rawSets) {
+        showToast("Invalid file format. Choose a Study Desk JSON export.");
+        return;
+      }
+      const existingIds = new Set(data.savedSets.map((s) => s.id));
+      let importedCount = 0;
+      const toAdd = [];
+      for (const item of rawSets) {
+        if (!item || typeof item.topic !== "string" || !Array.isArray(item.questions)) continue;
+        const safeId = item.id && !existingIds.has(item.id) ? item.id : createId();
+        existingIds.add(safeId);
+        toAdd.push({
+          ...item,
+          id: safeId,
+          savedAt: item.savedAt || new Date().toISOString(),
+        });
+        importedCount += 1;
+      }
+      if (!importedCount) {
+        showToast("No valid study sets found in that file.");
+        return;
+      }
+      data.savedSets = [...toAdd, ...data.savedSets];
+      persistData();
+      renderAll();
+      showToast(`Imported ${importedCount} ${importedCount === 1 ? "set" : "sets"}.`);
+    } catch (error) {
+      console.error("Import failed.", error);
+      showToast("Could not read that JSON file.");
+    }
+  }
+
+  document.querySelector("#read-aloud-toggle")?.addEventListener("click", toggleReadAloud);
+  function exportSingleSetToJson(set) {
+    if (!set) return;
+    const payload = {
+      app: "Study Desk",
+      exportedAt: new Date().toISOString(),
+      savedSets: [set],
+    };
+    const slug = String(set.topic || "study-set")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "study-set";
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${slug}-${getDateKey()}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    showToast(`Exported “${set.topic}”.`);
+  }
+  document.querySelector("#import-sets-btn")?.addEventListener("click", () => {
+    document.querySelector("#import-sets-input")?.click();
+  });
+  document.querySelector("#import-sets-input")?.addEventListener("change", (event) => {
+    const file = event.target.files?.[0];
+    importSetsFromFile(file);
+    event.target.value = "";
+  });
+
   document.querySelector("#print-button").addEventListener("click", () => {
     if (activeSet) printSet(activeSet);
   });
@@ -2313,6 +2485,7 @@
       confirmLabel: "Leave quiz",
       danger: true,
       action: () => {
+        stopSpeech();
         sessionPanel.classList.add("hidden");
         showPage("home");
       },
@@ -2322,12 +2495,26 @@
     if (activeSet) setFormFromSavedSet(activeSet);
   });
   document.querySelector("#set-list").addEventListener("click", (event) => {
+    if (event.target.closest("#clear-set-filters")) {
+      setFilterQuery = "";
+      setFilterDifficulty = "";
+      setSortOrder = "newest";
+      const searchEl = document.querySelector("#sets-search");
+      const diffEl = document.querySelector("#sets-filter-difficulty");
+      const sortEl = document.querySelector("#sets-sort");
+      if (searchEl) searchEl.value = "";
+      if (diffEl) diffEl.value = "";
+      if (sortEl) sortEl.value = "newest";
+      renderSavedSets();
+      return;
+    }
     const button = event.target.closest("[data-action]");
     if (!button) return;
     const set = data.savedSets.find((savedSet) => savedSet.id === button.dataset.id);
     if (!set) return;
     if (button.dataset.action === "study" && set.questions.length) startSession(set);
     if (button.dataset.action === "edit" && set.questions.length) openEditSetDialog(set);
+    if (button.dataset.action === "export" && set.questions.length) exportSingleSetToJson(set);
     if (button.dataset.action === "print" && set.questions.length) printSet(set);
     if (button.dataset.action === "remix") setFormFromSavedSet(set);
     if (button.dataset.action === "delete") {
@@ -2368,7 +2555,7 @@
   document.querySelector("#open-settings").addEventListener("click", openSettings);
   document.querySelector("#open-settings-mobile").addEventListener("click", openSettings);
   document.querySelector("#open-update-log").addEventListener("click", () => updateLogDialog.showModal());
-  document.querySelector("#default-year").addEventListener("change", updateSettings);
+  document.querySelector("#open-update-log-mobile")?.addEventListener("click", () => updateLogDialog.showModal());
   document.querySelector("#default-difficulty").addEventListener("change", updateSettings);
   document.querySelector("#theme-select").addEventListener("change", updateSettings);
   document.querySelector("#visit-dark-theme-shop").addEventListener("click", () => {
@@ -2442,7 +2629,6 @@
     window.setTimeout(() => showToast("Saved study data could not be read. Your new progress will be saved here."), 0);
   }
 
-  document.querySelector("#year-level").value = data.settings.defaultYearLevel;
   document.querySelector("#difficulty").value = data.settings.defaultDifficulty;
   renderLegend();
   applyTheme(data.settings.theme);
