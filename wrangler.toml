@@ -16,3 +16,7 @@ namespace_id = "2026120601"
   [ratelimits.simple]
   limit = 10
   period = 60
+
+[[kv_namespaces]]
+binding = "WALLET_STATUS"
+id = "5bf2cd68fd234cd58f03603c7926f0df"

@@ -577,6 +577,62 @@ export default {
     const origin = request.headers.get("Origin") || "";
     const allowedOrigins = getAllowedOrigins(env);
 
+// 1. Public endpoint: frontend checks if a wallet is approved to unlock
+    if (url.pathname === "/api/wallet-status") {
+      if (request.method === "OPTIONS") {
+        return new Response(null, {
+          status: 204,
+          headers: {
+            "Access-Control-Allow-Origin": allowedOrigins.includes(origin) ? origin : "",
+            "Access-Control-Allow-Methods": "GET, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type",
+            "Access-Control-Max-Age": "86400",
+            Vary: "Origin",
+          },
+        });
+      }
+      if (request.method !== "GET") {
+        return jsonResponse({ error: "Method not allowed." }, 405, origin, allowedOrigins);
+      }
+      const id = url.searchParams.get("id");
+      if (!id) {
+        return jsonResponse({ error: "Missing id." }, 400, origin, allowedOrigins);
+      }
+      if (!env.WALLET_STATUS) {
+        return jsonResponse({ error: "WALLET_STATUS KV is not bound." }, 503, origin, allowedOrigins);
+      }
+
+      const status = await env.WALLET_STATUS.get(`unlock:${id}`);
+      if (status === "approved") {
+        await env.WALLET_STATUS.delete(`unlock:${id}`);
+        return jsonResponse({ unlock: true }, 200, origin, allowedOrigins);
+      }
+      return jsonResponse({ unlock: false }, 200, origin, allowedOrigins);
+    }
+
+    // 2. Admin endpoint: I call this to approve a user's walletId
+    if (url.pathname === "/api/admin/unlock" && request.method === "POST") {
+      const auth = request.headers.get("Authorization");
+      if (!env.ADMIN_KEY || !timingSafeEqual(auth || "", `Bearer ${env.ADMIN_KEY}`)) {
+        return new Response("Unauthorized", { status: 401 });
+      }
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return new Response("Invalid JSON", { status: 400 });
+      }
+      if (!body || typeof body.walletId !== "string" || !body.walletId.trim()) {
+        return new Response("Missing walletId", { status: 400 });
+      }
+
+      await env.WALLET_STATUS.put(`unlock:${body.walletId.trim()}`, "approved", { expirationTtl: 604800 });
+      return new Response(JSON.stringify({ ok: true, approved: body.walletId.trim() }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
     if (
       url.pathname !== "/api/questions" &&
       url.pathname !== "/api/check-answer" &&

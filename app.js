@@ -33,6 +33,7 @@
   const LOG_DECKS_API_URL = QUESTION_API_URL.replace(/\/api\/questions\/?$/, "/api/log-decks");
   const CHECK_ANSWER_API_URL = QUESTION_API_URL.replace(/\/api\/questions\/?$/, "/api/check-answer");
   const ADMIN_AUTH_API_URL = QUESTION_API_URL.replace(/\/api\/questions\/?$/, "/api/admin-auth");
+  const WALLET_STATUS_API_URL = QUESTION_API_URL.replace(/\/api\/questions\/?$/, "/api/wallet-status");
   const STORAGE_KEY = "study-desk-data-v2";
   const LEGACY_SAVED_KEY = "studyroom-saved-sets";
   const DECK_BACKFILL_KEY = "study-desk-deck-backfill-v1";
@@ -692,6 +693,27 @@
       link.hidden = !APPEAL_FORM_URL;
     }
     if (pending) pending.hidden = Boolean(APPEAL_FORM_URL);
+  }
+
+  async function checkRemoteUnlock() {
+  if (!data || !data.walletLocked || !data.walletId || !WALLET_STATUS_API_URL) return;
+
+  try {
+    const res = await fetch(`${WALLET_STATUS_API_URL}?id=${encodeURIComponent(data.walletId)}`);
+    if (!res.ok) return;
+    const result = await res.json();
+
+    if (result && result.unlock === true) {
+      data.walletLocked = false;
+      data.walletLockReason = "";
+      syncTokenAudit();
+      persistData();
+      renderAccountLock();
+      showToast("Your appeal was approved. Study Desk is unlocked!");
+    }
+    } catch (err) {
+      console.warn("Could not check remote unlock status:", err);
+    }
   }
 
   function showPage(page) {
@@ -2642,6 +2664,7 @@
   }
   renderAll();
   renderAccountLock();
+  checkRemoteUnlock();
   backfillSavedDecks();
   const initialPage = window.location.hash.slice(1);
   showPage(PAGE_TITLES[initialPage] ? initialPage : "home");
