@@ -35,6 +35,7 @@
   const ADMIN_AUTH_API_URL = QUESTION_API_URL.replace(/\/api\/questions\/?$/, "/api/admin-auth");
   const WALLET_STATUS_API_URL = QUESTION_API_URL.replace(/\/api\/questions\/?$/, "/api/wallet-status");
   const STORAGE_KEY = "study-desk-data-v2";
+  const BACKUP_KEY = "study-desk-backup-v1";
   const LEGACY_SAVED_KEY = "studyroom-saved-sets";
   const DECK_BACKFILL_KEY = "study-desk-deck-backfill-v1";
   const BADGE_THRESHOLDS = [4, 10, 30, 50, 70, 100];
@@ -215,8 +216,44 @@
     };
   }
 
+  function saveCleanBackup() {
+    if (!data || data.walletLocked) return;
+    try {
+      const snapshot = structuredClone(data);
+      snapshot.walletLocked = false;
+      snapshot.walletLockReason = "";
+      localStorage.setItem(BACKUP_KEY, JSON.stringify(snapshot));
+    } catch (error) {
+      console.warn("Could not save clean backup snapshot:", error);
+    }
+  }
+
+  function restoreCleanBackup() {
+    try {
+      const raw = localStorage.getItem(BACKUP_KEY);
+      if (!raw) return false;
+      const backup = JSON.parse(raw);
+      if (!backup || typeof backup !== "object" || Array.isArray(backup)) return false;
+      const walletId = data.walletId;
+      data = {
+        ...createEmptyData(walletId),
+        ...backup,
+        walletId,
+        walletLocked: false,
+        walletLockReason: "",
+      };
+      return true;
+    } catch (error) {
+      console.warn("Could not restore clean backup snapshot:", error);
+      return false;
+    }
+  }
+
   function persistData() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    if (!data.walletLocked) {
+      saveCleanBackup();
+    }
   }
 
   function triggerAccountLock(reason) {
@@ -704,12 +741,20 @@
     const result = await res.json();
 
     if (result && result.unlock === true) {
-      data.walletLocked = false;
-      data.walletLockReason = "";
+      const restored = restoreCleanBackup();
+      if (!restored) {
+        data.walletLocked = false;
+        data.walletLockReason = "";
+      }
       syncTokenAudit();
       persistData();
+      renderAll();
       renderAccountLock();
-      showToast("Your appeal was approved. Study Desk is unlocked!");
+      showToast(
+        restored
+          ? "Your appeal was approved. Your last valid save has been restored!"
+          : "Your appeal was approved. Study Desk is unlocked!"
+      );
     }
     } catch (err) {
       console.warn("Could not check remote unlock status:", err);
@@ -2066,6 +2111,7 @@
   function resetEntireApp() {
     try {
       localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(BACKUP_KEY);
       localStorage.removeItem(LEGACY_SAVED_KEY);
       localStorage.removeItem(DECK_BACKFILL_KEY);
       const walletId = data.walletId;
@@ -2610,6 +2656,7 @@
   document.querySelector("#confirm-clear").addEventListener("click", () => {
     try {
       localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(BACKUP_KEY);
       localStorage.removeItem(LEGACY_SAVED_KEY);
       const walletId = data.walletId;
       data = createEmptyData(walletId);

@@ -1,9 +1,9 @@
-const CACHE_NAME = "study-desk-v9";
+const CACHE_NAME = "study-desk-v10";
 const ASSETS = [
   "./",
   "./index.html",
   "./styles.css?v=8",
-  "./app.js?v=9",
+  "./app.js?v=10",
   "./assets/config.js?v=8",
   "./assets/icon.svg",
   "./manifest.webmanifest"
