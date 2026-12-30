@@ -3962,3 +3962,518 @@ html[data-theme="dark"] .calendar-day.outside-month {
     padding-left: max(12px, env(safe-area-inset-left));
   }
 }
+
+
+/* =========================================================
+   Full-Screen Landscape Quiz Mode & Share/Options Dialog
+   ========================================================= */
+
+body.quiz-mode .sidebar,
+body.quiz-mode .topbar,
+body.quiz-mode .mobile-nav {
+  display: none !important;
+}
+
+body.quiz-mode .main-wrap {
+  margin-left: 0 !important;
+  min-height: 100dvh;
+  background: var(--page);
+}
+
+body.quiz-mode .main-content {
+  width: 100%;
+  max-width: none;
+  min-height: 100dvh;
+  padding: 0;
+}
+
+body.quiz-mode .quiz-page {
+  max-width: none;
+  width: 100%;
+  min-height: 100dvh;
+  margin: 0;
+}
+
+body.quiz-mode .quiz-page .session-panel {
+  min-height: 100dvh;
+  padding: 20px clamp(16px, 4vw, 48px) 36px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.quiz-topbar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto 24px;
+}
+
+.quiz-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.quiz-circle-btn {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 4px 14px rgb(53 38 79 / 6%);
+  transition: transform .15s ease, border-color .15s ease, background .15s ease;
+}
+
+.quiz-circle-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #cbb9f4;
+  background: #faf7ff;
+  color: var(--purple-dark);
+}
+
+.quiz-circle-btn.primary-nav-btn {
+  border-color: var(--purple);
+  background: var(--purple);
+  color: #fff;
+}
+
+.quiz-circle-btn.primary-nav-btn:hover:not(:disabled) {
+  border-color: var(--purple-dark);
+  background: var(--purple-dark);
+  color: #fff;
+}
+
+.quiz-title-pill {
+  justify-self: center;
+  max-width: min(460px, 100%);
+  padding: 9px 20px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  box-shadow: 0 4px 14px rgb(53 38 79 / 5%);
+  text-align: center;
+}
+
+.quiz-title-pill h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quiz-title-pill .session-subtitle {
+  margin: 1px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quiz-stage {
+  width: min(920px, 100%);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.quiz-hud {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 3vw, 32px);
+}
+
+.quiz-resource-pill {
+  margin-top: 0;
+  padding: 6px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  box-shadow: 0 4px 16px rgb(53 38 79 / 6%);
+  flex-wrap: nowrap;
+}
+
+.quiz-resource-pill .quiz-resource {
+  border: 0;
+  background: transparent;
+  padding: 4px 6px;
+  min-height: 32px;
+}
+
+.quiz-resource-divider {
+  width: 1px;
+  height: 20px;
+  background: var(--line);
+}
+
+.quiz-stage .session-progress {
+  margin: 0;
+}
+
+.quiz-stage .question-card {
+  padding: clamp(22px, 3vw, 32px);
+  border-width: 2px;
+  border-color: #d9ccef;
+  border-radius: 22px;
+  background: var(--paper);
+  box-shadow: 0 10px 30px rgb(74 55 95 / 6%);
+}
+
+.quiz-stage .question-prompt {
+  font-size: clamp(20px, 2.4vw, 26px);
+  margin: 18px 0 22px;
+}
+
+.quiz-stage .answer-options {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.quiz-stage .answer-option {
+  min-height: 64px;
+  justify-content: center;
+  text-align: center;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 12px;
+  border-radius: 16px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.quiz-stage .session-footer {
+  padding-top: 4px;
+  justify-content: center;
+  text-align: center;
+}
+
+/* Dark theme adjustments for full-screen quiz mode */
+html[data-theme="dark"] .quiz-circle-btn,
+html[data-theme="dark"] .quiz-title-pill,
+html[data-theme="dark"] .quiz-resource-pill {
+  background: var(--paper);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .quiz-resource-pill .quiz-resource {
+  border: 0;
+  background: transparent;
+}
+
+html[data-theme="dark"] .quiz-resource-pill .token-resource:hover {
+  background: transparent;
+  border-color: transparent;
+}
+
+html[data-theme="dark"] .quiz-circle-btn:hover:not(:disabled) {
+  background: #332b40;
+  border-color: #766593;
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .quiz-stage .question-card {
+  border-color: #5b4978;
+  background: var(--paper);
+}
+
+/* Share & Set Options Dialog */
+.quiz-share-dialog {
+  width: min(440px, calc(100vw - 32px));
+  padding: 22px;
+  border-radius: 22px;
+}
+
+.quiz-share-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.quiz-share-header h2 {
+  margin: 4px 0 0;
+  font-size: 20px;
+}
+
+.quiz-share-set-card {
+  display: grid;
+  gap: 3px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--purple);
+  border-radius: 14px;
+  background: var(--surface-alt);
+}
+
+.quiz-share-set-card strong {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.quiz-share-set-card span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.quiz-share-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.quiz-share-action-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+  transition: border-color .15s ease, background .15s ease;
+}
+
+.quiz-share-action-btn:hover {
+  border-color: #cbb9f4;
+  background: #faf7ff;
+}
+
+.share-action-icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--purple-pale);
+  color: var(--purple-dark);
+  font-size: 17px;
+}
+
+.quiz-share-action-btn strong {
+  display: block;
+  font-size: 13.5px;
+}
+
+.quiz-share-action-btn small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .quiz-share-action-btn:hover {
+  background: #332b40;
+  border-color: #766593;
+}
+
+@media (max-width: 720px) {
+  .quiz-stage .answer-options {
+    grid-template-columns: 1fr;
+  }
+
+  .quiz-hud {
+    gap: 10px;
+  }
+
+  .quiz-resource-pill {
+    padding: 5px 10px;
+    gap: 4px;
+  }
+
+  .quiz-title-pill {
+    padding: 7px 14px;
+  }
+
+  .quiz-circle-btn {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* =========================================================
+   Refill Hints Dialog
+   ========================================================= */
+
+.hint-refill-dialog {
+  width: min(400px, calc(100vw - 32px));
+  padding: 20px 24px 24px;
+  border-radius: 22px;
+  text-align: center;
+}
+
+.hint-refill-dialog .dialog-close-row {
+  margin-bottom: 0;
+}
+
+.hint-refill-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.hint-refill-body h2 {
+  margin: 0;
+  font-size: 24px;
+  letter-spacing: -0.5px;
+}
+
+.hint-refill-icon {
+  margin: 10px 0 4px;
+  font-size: 56px;
+  line-height: 1;
+  filter: drop-shadow(0 6px 14px rgb(53 38 79 / 14%));
+}
+
+.hint-refill-copy {
+  margin: 4px 0 0;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.hint-refill-balance {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.hint-refill-cta {
+  width: 100%;
+  min-height: 48px;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.hint-refill-cta:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.hint-refill-shop-link {
+  margin-top: 2px;
+  font-size: 12.5px;
+}
+
+/* =========================================================
+   Comprehensive Dark Mode Fixes (Shuffle, Dialogs & Controls)
+   ========================================================= */
+
+/* Shuffle / Type option pills */
+html[data-theme="dark"] .type-option {
+  border-color: var(--line);
+  background: #30293a;
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .type-option:has(input:checked) {
+  border-color: #766593;
+  background: #3a3050;
+  color: #e4d8ff;
+}
+
+/* Field hint text & form labels */
+html[data-theme="dark"] .field-hint {
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .field-group > label,
+html[data-theme="dark"] .field-group legend {
+  color: var(--ink);
+}
+
+/* Flag question button hover state */
+html[data-theme="dark"] .flag-question-btn:hover {
+  border-color: #f59e0b;
+  color: #fcd34d;
+}
+
+/* New dialogs (Share, Refill Hints, Out of Hearts, Edit Set, Dev) */
+html[data-theme="dark"] .quiz-share-dialog,
+html[data-theme="dark"] .hint-refill-dialog,
+html[data-theme="dark"] .out-of-hearts-dialog,
+html[data-theme="dark"] .edit-set-dialog,
+html[data-theme="dark"] .dev-dialog {
+  border-color: var(--line);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .share-action-icon {
+  background: var(--purple-pale);
+  color: #d7c7ff;
+}
+
+/* Edit set question cards and inputs */
+html[data-theme="dark"] .edit-question-item {
+  border-color: var(--line);
+  background: #30293a;
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .edit-question-item textarea,
+html[data-theme="dark"] .edit-question-item input[type="text"] {
+  border-color: var(--line);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* Flashcard front face & back face */
+html[data-theme="dark"] .flashcard-face {
+  border-color: var(--line);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .flashcard-back {
+  border-color: #a78bfa;
+  background: #272136;
+}
+
+/* Sets toolbar search & filters */
+html[data-theme="dark"] .sets-search,
+html[data-theme="dark"] .sets-filters select {
+  border-color: var(--line);
+  background: #30293a;
+  color: var(--ink);
+}
+
+/* Column math divider line & encouragement banner */
+html[data-theme="dark"] .column-line {
+  background: var(--ink);
+}
+
+html[data-theme="dark"] .encouragement {
+  border-color: #364d3e;
+  background: #223027;
+}
+
+html[data-theme="dark"] .encouragement p {
+  color: #b7c8bc;
+}
+
+html[data-theme="dark"] .encouragement p strong {
+  color: #cde8d5;
+}

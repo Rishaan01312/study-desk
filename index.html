@@ -8,7 +8,7 @@
     <title>Study Desk</title>
     <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="stylesheet" href="styles.css?v=8" />
+    <link rel="stylesheet" href="styles.css?v=11" />
   </head>
   <body>
     <div class="app-shell">
@@ -112,30 +112,48 @@
 
           <section class="page quiz-page" id="quiz-page" aria-labelledby="session-title">
             <section class="session-panel hidden" id="session-panel" aria-live="polite">
-              <div class="session-header">
-                <div><p class="eyebrow">Question set</p><h2 id="session-title">Study set</h2><p class="session-subtitle" id="session-subtitle"></p></div>
-                <div class="session-actions">
-                  <button class="secondary-button" id="read-aloud-toggle" type="button" aria-pressed="false" title="Read questions aloud">Read aloud: Off</button>
-                  <button class="secondary-button" id="print-button" type="button">Print</button>
-                  <button class="icon-button" id="close-session" type="button" aria-label="Back to home">×</button>
+              <header class="quiz-topbar">
+                <button class="quiz-circle-btn" id="close-session" type="button" aria-label="Leave quiz" title="Leave quiz">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+                <div class="quiz-title-pill">
+                  <h2 id="session-title">Study set</h2>
+                  <p class="session-subtitle" id="session-subtitle"></p>
                 </div>
-              </div>
-              <div class="quiz-resources" aria-label="Quiz resources">
-                <div class="quiz-resource heart-resource"><div class="heart-icons" id="heart-icons" aria-label="5 hearts left"></div><small id="heart-timer">Full hearts</small></div>
-                <div class="quiz-resource"><span aria-hidden="true">💡</span><strong id="hint-count">5</strong><small>hints</small></div>
-                <button class="quiz-resource token-resource" type="button" data-page="shop"><span aria-hidden="true">✦</span><strong id="token-count">0</strong><small>tokens</small></button>
-              </div>
-              <div class="session-progress">
-                <div class="progress-label"><span id="progress-text">Question 1 of 8</span><span id="progress-percent">0% done</span></div>
-                <div class="progress-track"><span id="progress-fill"></span></div>
-              </div>
-              <div class="question-card" id="question-card"></div>
-              <div class="session-footer">
-                <span class="gentle-note" id="keyboard-hint">Shortcuts: 1–4 or A–D, T/F, Space to flip &amp; ←/→ or 1–2 for flashcards, H for hint, Enter to continue.</span>
-                <div class="session-footer-actions">
-                  <button class="secondary-button skip-button" id="skip-question" type="button">Skip</button>
-                  <button class="primary-button next-button" id="next-question" type="button">Next question <span>→</span></button>
+                <div class="quiz-topbar-right">
+                  <button class="quiz-circle-btn" id="open-quiz-share" type="button" aria-label="Share and set options" title="Share &amp; options">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+                  </button>
+                  <button class="quiz-circle-btn" id="open-settings-quiz" type="button" aria-label="Open settings" title="Settings">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                  </button>
                 </div>
+              </header>
+
+              <div class="quiz-stage">
+                <div class="quiz-hud">
+                  <button class="quiz-circle-btn quiz-nav-btn" id="skip-question" type="button" aria-label="Skip question" title="Skip question">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+                  </button>
+                  <div class="quiz-resources quiz-resource-pill" aria-label="Quiz resources">
+                    <div class="quiz-resource"><span aria-hidden="true">💡</span><strong id="hint-count">5</strong><small>hints</small></div>
+                    <span class="quiz-resource-divider" aria-hidden="true"></span>
+                    <div class="quiz-resource heart-resource"><div class="heart-icons" id="heart-icons" aria-label="5 hearts left"></div><small id="heart-timer">Full hearts</small></div>
+                    <span class="quiz-resource-divider" aria-hidden="true"></span>
+                    <button class="quiz-resource token-resource" type="button" data-page="shop"><span aria-hidden="true">✦</span><strong id="token-count">0</strong><small>tokens</small></button>
+                  </div>
+                  <button class="quiz-circle-btn quiz-nav-btn primary-nav-btn" id="next-question" type="button" aria-label="Next question" title="Next question">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                  </button>
+                </div>
+
+                <div class="session-progress">
+                  <div class="progress-label"><span id="progress-text">Question 1 of 8</span><span id="progress-percent">0% done</span></div>
+                  <div class="progress-track"><span id="progress-fill"></span></div>
+                </div>
+
+                <div class="question-card" id="question-card"></div>
+
               </div>
             </section>
           </section>
@@ -149,7 +167,12 @@
             </div>
             <section class="panel result-review"><div class="section-heading"><div><h2>Questions to revisit</h2></div></div><div id="result-mistakes"></div></section>
             <section class="panel result-review hidden" id="flagged-review-panel"><div class="section-heading"><div><h2>Flagged questions</h2></div></div><div id="result-flagged"></div></section>
-            <div class="result-actions"><button class="primary-button" id="result-remix" type="button">Make another set <span>→</span></button><button class="secondary-button" type="button" data-page="home">Back to home</button></div>
+            <div class="result-actions">
+              <button class="primary-button" id="retry-mistakes-btn" type="button" hidden>Retry missed questions <span>→</span></button>
+              <button class="secondary-button" id="retry-flagged-btn" type="button" hidden>Retry flagged questions <span>→</span></button>
+              <button class="primary-button" id="result-remix" type="button">Make another set <span>→</span></button>
+              <button class="secondary-button" type="button" data-page="home">Back to home</button>
+            </div>
           </section>
 
           <section class="page" id="sets-page" aria-labelledby="sets-title">
@@ -171,8 +194,12 @@
                 </select>
               </div>
               <div class="sets-io-actions">
+                <label class="type-option" style="min-height:35px;padding:0 10px;font-size:11px;" title="Shuffle questions and multiple-choice options when starting a saved set">
+                  <input type="checkbox" id="shuffle-toggle" />
+                  <span>Shuffle</span>
+                </label>
                 <button class="secondary-button compact-button" id="import-sets-btn" type="button">Import JSON</button>
-                <input id="import-sets-input" type="file" accept=".json,application/json" hidden />
+                <input id="import-sets-input" type="file" accept=".json,application/json" multiple hidden />
               </div>
             </div>
             <div class="set-list" id="set-list"></div>
@@ -300,6 +327,57 @@
       </section>
     </div>
 
+        <dialog class="settings-dialog quiz-share-dialog" id="quiz-share-dialog" aria-labelledby="quiz-share-title">
+      <div class="quiz-share-header">
+        <div>
+          <p class="eyebrow">Set options</p>
+          <h2 id="quiz-share-title">Share &amp; tools</h2>
+        </div>
+        <button class="icon-button" id="close-quiz-share" type="button" aria-label="Close share dialog">×</button>
+      </div>
+      <div class="quiz-share-set-card">
+        <strong id="share-set-title">Study set</strong>
+        <span id="share-set-meta">0 questions</span>
+      </div>
+      <div class="quiz-share-actions">
+        <button class="quiz-share-action-btn" id="print-button" type="button">
+          <span class="share-action-icon" aria-hidden="true">🖨️</span>
+          <span>
+            <strong>Print set</strong>
+            <small>Preview questions and a separate answer key</small>
+          </span>
+        </button>
+        <button class="quiz-share-action-btn" id="share-export-json" type="button">
+          <span class="share-action-icon" aria-hidden="true">⤓</span>
+          <span>
+            <strong>Export JSON</strong>
+            <small>Download this study set as a JSON backup</small>
+          </span>
+        </button>
+        <button class="quiz-share-action-btn" id="share-import-json" type="button">
+          <span class="share-action-icon" aria-hidden="true">⤒</span>
+          <span>
+            <strong>Import JSON</strong>
+            <small>Add a saved study set from your device</small>
+          </span>
+        </button>
+        <button class="quiz-share-action-btn" id="read-aloud-toggle" type="button" aria-pressed="false">
+          <span class="share-action-icon" aria-hidden="true">🔊</span>
+          <span>
+            <strong id="read-aloud-label">Read aloud: Off</strong>
+            <small>Hear prompts and options read in en-NZ</small>
+          </span>
+        </button>
+        <button class="quiz-share-action-btn" id="share-edit-set" type="button">
+          <span class="share-action-icon" aria-hidden="true">✎</span>
+          <span>
+            <strong>Edit set</strong>
+            <small>Update prompts, answers, or explanations</small>
+          </span>
+        </button>
+      </div>
+    </dialog>
+
     <dialog class="settings-dialog" id="settings-dialog">
       <form method="dialog" class="dialog-close-row"><button class="icon-button" aria-label="Close settings">×</button></form>
       <p class="eyebrow">Preferences</p><h2>Your settings</h2><p class="dialog-copy">Set your defaults and manage saved study data.</p>
@@ -321,7 +399,11 @@
       <form method="dialog" class="dialog-close-row"><button class="icon-button" aria-label="Close edit set">×</button></form>
       <p class="eyebrow">Edit set</p>
       <h2 id="edit-set-title">Edit questions</h2>
-      <p class="dialog-copy">Update prompts, answers, or explanations, or remove individual questions from this set.</p>
+      <p class="dialog-copy">Rename your set, update prompts, answers, or explanations, or remove individual questions.</p>
+      <label class="field-group" for="edit-set-name-input">
+        <span>Set name</span>
+        <input id="edit-set-name-input" type="text" maxlength="80" placeholder="Enter a name for this set" />
+      </label>
       <div class="edit-questions-list" id="edit-questions-list"></div>
       <div class="dialog-actions edit-set-actions">
         <button class="secondary-button" id="cancel-edit-set" type="button">Cancel</button>
@@ -335,13 +417,29 @@
       <h2>Study Desk updates</h2>
       <p class="dialog-copy">A dated summary of what’s new.</p>
       <ol class="update-log-list">
+       <li>
+          <time datetime="2026-12-30">30 December 2026 5:40 PM UTC+13</time>
+          <div>
+            <h3>Full-screen quiz mode, retry options, shuffle mode, and mastery stats</h3>
+            <ul>
+              <li>Added <strong>full-screen landscape quiz mode</strong> hiding the sidebar, topbar, and mobile nav while keeping Study Desk's colours, fonts, and dark mode.</li>
+              <li>Added a minimal quiz bar with <strong>Close (×)</strong>, set title pill, <strong>Share / Set options</strong>, and <strong>Settings</strong>, plus a centered <strong>HUD pill</strong> (hints, hearts, tokens) flanked by <strong>Skip</strong> and <strong>Next / Finish</strong>.</li>
+              <li>Updated multiple-choice options to a <strong>4-column horizontal layout</strong> on desktop/landscape (stacking cleanly on mobile).</li>
+              <li>Added a <strong>Share &amp; tools</strong> dialog with quick actions for <strong>Print set</strong>, <strong>Export JSON</strong>, <strong>Import JSON</strong>, <strong>Read aloud</strong>, and <strong>Edit set</strong>.</li>
+              <li>Added <strong>Retry missed</strong> and <strong>Retry flagged questions</strong> buttons on the Results page.</li>
+              <li>Added a persisted <strong>Shuffle</strong> toggle in My sets to randomise questions and multiple-choice options.</li>
+              <li>Added per-set <strong>mastery stats</strong> (best score and last practised date) to saved set cards in My sets.</li>
+              <li>Removed unused multi-set JSON export code while keeping single-set <strong>Export</strong> and <strong>Import JSON</strong>, and bumped the cache version to <code>v11</code>.</li>
+            </ul>
+          </div>
+        </li>
         <li>
           <time datetime="2026-12-28">28 December 2026 5:35 PM UTC+13</time>
           <div>
             <h3>Clean backup restore for unlocked accounts</h3>
             <ul>
-              <li>Added automatic recovery snapshots so your last valid progress and balance are saved during normal use.</li>
-              <li>Updated appeal unlocks to restore your last valid save instead of keeping tampered changes or resetting your account.</li>
+              <li>Added <strong>automatic recovery snapshots</strong> so your last valid progress and balance are saved during normal use.</li>
+              <li>Updated <strong>appeal unlocks</strong> to restore your last valid save instead of keeping tampered changes or resetting your account.</li>
               <li>Updated the app and cache version to <code>v10</code> so returning users receive the latest fixes.</li>
             </ul>
           </div>
@@ -351,9 +449,9 @@
           <div>
             <h3>Remote wallet unlock for ban appeals</h3>
             <ul>
-              <li>Added automatic remote unlock support so approved ban appeals are applied the next time you open or refresh Study Desk.</li>
-              <li>Improved account lock handling to smoothly restore access once an appeal is approved.</li>
-              <li>Added a notification message confirming when an appeal has been approved and the app is unlocked.</li>
+              <li>Added <strong>automatic remote unlock</strong> support so approved ban appeals are applied the next time you open or refresh Study Desk.</li>
+              <li>Improved <strong>account lock handling</strong> to smoothly restore access once an appeal is approved.</li>
+              <li>Added a <strong>notification message</strong> confirming when an appeal has been approved and the app is unlocked.</li>
               <li>Updated the app and cache version to <code>v9</code> so returning users receive the latest changes.</li>
             </ul>
           </div>
@@ -363,11 +461,11 @@
           <div>
             <h3>Mobile layout, dark mode, and storage fixes</h3>
             <ul>
-              <li>Added <code>viewport-fit=cover</code> for notched mobile displays.</li>
-              <li>Fixed dark-mode styling for the settings button and outside-month calendar days.</li>
-              <li>Improved mobile layout: pinned card delete buttons to the top-right, tightened sticky toolbar padding and safe-area offsets, fixed quiz panel padding on narrow phones, and wrapped dialog action buttons on small screens.</li>
-              <li>Switched flashcards to CSS Grid so long content expands instead of overflowing.</li>
-              <li>Added error handling around storage saves during purchases to prevent uncaught errors when <code>localStorage</code> is full.</li>
+              <li>Added <code>viewport-fit=cover</code> for <strong>notched mobile displays</strong>.</li>
+              <li>Fixed <strong>dark-mode styling</strong> for the settings button and outside-month calendar days.</li>
+              <li>Improved <strong>mobile layout</strong>: pinned card delete buttons to the top-right, tightened sticky toolbar padding and safe-area offsets, fixed quiz panel padding on narrow phones, and wrapped dialog action buttons on small screens.</li>
+              <li>Switched <strong>flashcards to CSS Grid</strong> so long content expands instead of overflowing.</li>
+              <li>Added <strong>error handling</strong> around storage saves during purchases to prevent uncaught errors when <code>localStorage</code> is full.</li>
               <li>Cleaned up indentation in the fetch handler.</li>
             </ul>
           </div>
@@ -377,11 +475,11 @@
           <div>
             <h3>Read aloud, JSON import/export, and quiz improvements</h3>
             <ul>
-              <li>Removed the year level selector, filters, and settings across the app to streamline creating and browsing study sets.</li>
-              <li>Added a Read aloud toggle in the quiz header that uses your browser's speech synthesis to read prompts, column maths equations, and choice options in en-NZ, stopping automatically when you leave or finish a quiz.</li>
-              <li>Added an Export button to each saved set and an Import JSON button to the My sets toolbar so you can back up individual study sets and import them back without duplicating existing IDs.</li>
-              <li>Added flashcard keyboard shortcuts: Space to flip, plus 1 / ← for "Still learning" and 2 / → for "Got it!" once flipped, and updated the keyboard-hint text to match.</li>
-              <li>Made the My sets toolbar sticky below the top bar on mobile screens and added a "Clear filters" button when no sets match your search or filters.</li>
+              <li>Removed the <strong>year level selector</strong>, filters, and settings across the app to streamline creating and browsing study sets.</li>
+              <li>Added a <strong>Read aloud</strong> toggle in the quiz header that uses your browser's speech synthesis to read prompts, column maths equations, and choice options in en-NZ, stopping automatically when you leave or finish a quiz.</li>
+              <li>Added an <strong>Export</strong> button to each saved set and an <strong>Import JSON</strong> button to the My sets toolbar so you can back up individual study sets and import them back without duplicating existing IDs.</li>
+              <li>Added <strong>flashcard keyboard shortcuts</strong>: <strong>Space</strong> to flip, plus <strong>1 / ←</strong> for "Still learning" and <strong>2 / →</strong> for "Got it!" once flipped, and updated the keyboard-hint text to match.</li>
+              <li>Made the <strong>My sets toolbar sticky</strong> below the top bar on mobile screens and added a <strong>Clear filters</strong> button when no sets match your search or filters.</li>
               <li>Synced <code>acceptedAnswers</code> when editing non-choice questions so changing an answer replaces the old one instead of keeping it accepted.</li>
               <li>Bumped asset cache-busting versions to <code>20261226</code>.</li>
             </ul>
@@ -392,11 +490,11 @@
           <div>
             <h3>Bug fixes and dark theme polish</h3>
             <ul>
-              <li>Fixed editing Multiple choice and True or false questions so options and correct answers stay in sync, with a warning if a True or false answer isn't "True" or "False".</li>
-              <li>Updated the global Enter keyboard shortcut to ignore focused buttons and links so it doesn't accidentally skip past a button click.</li>
-              <li>Formatted column math prompts cleanly when printing sets instead of showing raw question codes.</li>
-              <li>Escaped calendar tooltip and accessibility labels for safer HTML rendering.</li>
-              <li>Fixed Dark theme styling for flashcards, the My Sets toolbar, and the Edit Set modal.</li>
+              <li>Fixed editing <strong>Multiple choice</strong> and <strong>True or false</strong> questions so options and correct answers stay in sync, with a warning if a True or false answer isn't "True" or "False".</li>
+              <li>Updated the global <strong>Enter keyboard shortcut</strong> to ignore focused buttons and links so it doesn't accidentally skip past a button click.</li>
+              <li>Formatted <strong>column math prompts</strong> cleanly when printing sets instead of showing raw question codes.</li>
+              <li>Escaped calendar tooltip and accessibility labels for <strong>safer HTML rendering</strong>.</li>
+              <li>Fixed <strong>Dark theme styling</strong> for flashcards, the My Sets toolbar, and the Edit Set modal.</li>
             </ul>
           </div>
         </li>
@@ -405,23 +503,23 @@
           <div>
             <h3>Added security policy, README, and license</h3>
             <ul>
-              <li>Added a security policy.</li>
-              <li>Added a README file and fixed its license link.</li>
-              <li>Added a license file and updated the copyright details.</li>
+              <li>Added a <strong>security policy</strong>.</li>
+              <li>Added a <strong>README file</strong> and fixed its license link.</li>
+              <li>Added a <strong>license file</strong> and updated the copyright details.</li>
             </ul>
           </div>
         </li>
         <li>
           <time datetime="2026-12-23">23 December 2026</time>
           <div>
-            <h3>Learning & quiz polish</h3>
+            <h3>Learning &amp; quiz polish</h3>
             <ul>
-              <li>Added keyboard shortcuts during quizzes (1–4 / A–D, T/F, H for hint, Enter to continue).</li>
-              <li>Added 1-sentence explanations in answer feedback.</li>
-              <li>Added search, year/difficulty filtering, and sorting to My sets.</li>
-              <li>Added edit and delete controls for individual questions inside saved sets.</li>
-              <li>Added interactive 3D flip flashcards with self-grading ("Got it" / "Still learning").</li>
-              <li>Added Skip and Flag buttons during quizzes.</li>
+              <li>Added <strong>keyboard shortcuts</strong> during quizzes (1–4 / A–D, T/F, H for hint, Enter to continue).</li>
+              <li>Added <strong>1-sentence explanations</strong> in answer feedback.</li>
+              <li>Added <strong>search, year/difficulty filtering, and sorting</strong> to My sets.</li>
+              <li>Added <strong>edit and delete controls</strong> for individual questions inside saved sets.</li>
+              <li>Added interactive <strong>3D flip flashcards</strong> with self-grading ("Got it" / "Still learning").</li>
+              <li>Added <strong>Skip</strong> and <strong>Flag</strong> buttons during quizzes.</li>
               <li>Bumped asset cache-busting versions.</li>
             </ul>
           </div>
@@ -431,10 +529,10 @@
           <div>
             <h3>Admin console systems and bug fixes</h3>
             <ul>
-              <li>Integrated an Admin console, protected by a password. The design matches the app's design system.</li>
-              <li>Commands can be used in the Admin console for managing balances in the app (tokens, hints, hearts).</li>
-              <li>Added smooth minimize and restore animations that dock the console.</li>
-              <li>Added extra layers of security to the Admin console.</li>
+              <li>Integrated an <strong>Admin console</strong>, protected by a password. The design matches the app's design system.</li>
+              <li><strong>Commands</strong> can be used in the Admin console for managing balances in the app (tokens, hints, hearts).</li>
+              <li>Added smooth <strong>minimize and restore animations</strong> that dock the console.</li>
+              <li>Added <strong>extra layers of security</strong> to the Admin console.</li>
               <li>Fixed the Cloudflare Worker deploy error by keeping the <code>TokenLedger</code> Durable Object stub export intact.</li>
             </ul>
           </div>
@@ -444,9 +542,9 @@
           <div>
             <h3>Token fixes and stability improvements</h3>
             <ul>
-              <li>Fixed an issue where saved tokens could reset unexpectedly.</li>
-              <li>Previously saved sets now award tokens properly again.</li>
-              <li>Updated behind-the-scenes protections to keep token balances fair.</li>
+              <li>Fixed an issue where <strong>saved tokens</strong> could reset unexpectedly.</li>
+              <li><strong>Previously saved sets</strong> now award tokens properly again.</li>
+              <li>Updated behind-the-scenes protections to keep <strong>token balances fair</strong>.</li>
             </ul>
           </div>
         </li>
@@ -455,9 +553,9 @@
           <div>
             <h3>Fixed readability issues and added cheat-prevention systems</h3>
             <ul>
-              <li>Fixed readability issues when theme is set to Dark.</li>
-              <li>Added cheat-prevention systems. Unusual activity is now detected and will block access to the study app.</li>
-              <li>You can appeal via the appeal form link provided.</li>
+              <li>Fixed <strong>readability issues</strong> when theme is set to Dark.</li>
+              <li>Added <strong>cheat-prevention systems</strong>. Unusual activity is now detected and will block access to the study app.</li>
+              <li>You can appeal via the <strong>appeal form link</strong> provided.</li>
             </ul>
           </div>
         </li>
@@ -466,12 +564,12 @@
           <div>
             <h3>Shop, streak, theme and math upgrades</h3>
             <ul>
-              <li>Buy hints, hearts, streak freezes, streak repairs and Dark theme with tokens.</li>
-              <li>Purchases now have confirmations and repair or freeze symbols show on the calendar when used.</li>
-              <li>Workers AI automatically detect mathematics topics and uses Math practice - a newly added system for interactive math learning.</li>
-              <li>Practise equations and stacked algorithmic addition or subtraction have interactive answer boxes.</li>
-              <li>Use a full-site Dark theme with improved contrast and spacing. (purchased in the Shop)</li>
-              <li>Reset the entire app from Settings for a fresh start.</li>
+              <li>Buy <strong>hints, hearts, streak freezes, streak repairs, and Dark theme</strong> with tokens.</li>
+              <li>Purchases now have <strong>confirmations</strong> and repair or freeze symbols show on the calendar when used.</li>
+              <li><strong>Workers AI</strong> automatically detects mathematics topics and uses <strong>Math practice</strong> — a newly added system for interactive math learning.</li>
+              <li>Practise equations and stacked algorithmic addition or subtraction have <strong>interactive answer boxes</strong>.</li>
+              <li>Use a full-site <strong>Dark theme</strong> with improved contrast and spacing (purchased in the Shop).</li>
+              <li><strong>Reset the entire app</strong> from Settings for a fresh start.</li>
             </ul>
           </div>
         </li>
@@ -480,9 +578,9 @@
           <div>
             <h3>Set saving improvements</h3>
             <ul>
-              <li>Generated sets are saved more reliably.</li>
-              <li>Existing saved sets are carried over for future use.</li>
-              <li>Set details remain organised and easy to manage.</li>
+              <li>Generated sets are <strong>saved more reliably</strong>.</li>
+              <li><strong>Existing saved sets</strong> are carried over for future use.</li>
+              <li>Set details remain <strong>organised and easy to manage</strong>.</li>
             </ul>
           </div>
         </li>
@@ -491,10 +589,10 @@
           <div>
             <h3>More flexible quizzes</h3>
             <ul>
-              <li>Study a saved set from a dedicated, full-page quiz layout.</li>
-              <li>Hearts continue regenerating while the app is closed and catch up when it reopens.</li>
-              <li>Choose any whole-number question count from 5 to 100.</li>
-              <li>Generate larger sets in batches so 100-question sets are reliable.</li>
+              <li>Study a saved set from a dedicated, <strong>full-page quiz layout</strong>.</li>
+              <li><strong>Hearts continue regenerating</strong> while the app is closed and catch up when it reopens.</li>
+              <li>Choose any whole-number question count from <strong>5 to 100</strong>.</li>
+              <li>Generate larger sets in <strong>batches</strong> so 100-question sets are reliable.</li>
             </ul>
           </div>
         </li>
@@ -503,9 +601,9 @@
           <div>
             <h3>Smarter answers and automatic saving</h3>
             <ul>
-              <li>Written answers use semantic AI checking for equivalent wording, synonyms and different verb forms.</li>
-              <li>Generated sets save to My sets automatically.</li>
-              <li>Legacy saved sets use valid defaults when remade.</li>
+              <li>Written answers use <strong>semantic AI checking</strong> for equivalent wording, synonyms, and different verb forms.</li>
+              <li>Generated sets <strong>save to My sets automatically</strong>.</li>
+              <li><strong>Legacy saved sets</strong> use valid defaults when remade.</li>
             </ul>
           </div>
         </li>
@@ -514,9 +612,9 @@
           <div>
             <h3>Quiz resources</h3>
             <ul>
-              <li>Start quizzes with five persistent hearts that regenerate every 25 minutes.</li>
-              <li>Use hints for clues or to remove a wrong multiple-choice option.</li>
-              <li>Earn a token for each correct answer.</li>
+              <li>Start quizzes with <strong>five persistent hearts</strong> that regenerate every 25 minutes.</li>
+              <li>Use <strong>hints</strong> for clues or to remove a wrong multiple-choice option.</li>
+              <li>Earn a <strong>token</strong> for each correct answer.</li>
             </ul>
           </div>
         </li>
@@ -525,9 +623,9 @@
           <div>
             <h3>Study sets and progress tracking</h3>
             <ul>
-              <li>Create five question styles and save or revisit sets.</li>
-              <li>Review results and mistakes.</li>
-              <li>Track study days and earn gemstone badges at question milestones.</li>
+              <li>Create <strong>five question styles</strong> and save or revisit sets.</li>
+              <li>Review <strong>results and mistakes</strong>.</li>
+              <li>Track study days and earn <strong>gemstone badges</strong> at question milestones.</li>
             </ul>
           </div>
         </li>
@@ -536,7 +634,7 @@
           <div>
             <h3>AI question generation</h3>
             <ul>
-              <li>Generate questions for a chosen topic, year level, difficulty and question style.</li>
+              <li><strong>Generate questions</strong> for a chosen topic, year level, difficulty, and question style.</li>
             </ul>
           </div>
         </li>
@@ -561,6 +659,24 @@
       <p class="eyebrow">You’re out</p><h2 id="resource-shop-title">You’re out of hints</h2>
       <p id="resource-shop-copy">Visit the shop to buy more hints.</p>
       <div class="dialog-actions"><button class="primary-button" id="visit-resource-shop" type="button">Visit shop</button><button class="secondary-button" id="decline-resource-shop" type="button">No, thanks</button></div>
+    </dialog>
+    <dialog class="confirm-dialog hint-refill-dialog" id="hint-refill-dialog" aria-labelledby="hint-refill-title">
+      <form method="dialog" class="dialog-close-row">
+        <button class="icon-button" type="submit" aria-label="Close refill hints dialog">×</button>
+      </form>
+      <div class="hint-refill-body">
+        <h2 id="hint-refill-title">Refill your hints</h2>
+        <div class="hint-refill-icon" aria-hidden="true">💡</div>
+        <p class="hint-refill-copy">Use <strong>22 tokens</strong> to buy <strong>5 more hints</strong></p>
+        <p class="hint-refill-balance">Your balance: <strong id="hint-refill-token-balance">0</strong> tokens</p>
+        <button class="primary-button hint-refill-cta" id="confirm-hint-refill" type="button">
+          <span aria-hidden="true">✦</span>
+          <span>22 · Refill hints</span>
+        </button>
+        <button class="text-button hint-refill-shop-link" id="hint-refill-open-shop" type="button">
+          Or visit the shop for other packs
+        </button>
+      </div>
     </dialog>
     <dialog class="confirm-dialog" id="dark-theme-dialog" aria-labelledby="dark-theme-dialog-title">
       <p class="eyebrow">Theme locked</p><h2 id="dark-theme-dialog-title">Dark theme isn’t unlocked yet</h2>
@@ -612,6 +728,6 @@
     </button>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="assets/config.js?v=8"></script>
-    <script src="app.js?v=10"></script>
+    <script src="app.js?v=11"></script>
   </body>
 </html>
