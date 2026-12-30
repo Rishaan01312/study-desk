@@ -25,9 +25,10 @@ Built with vanilla HTML, CSS, and JavaScript, backed by a **Cloudflare Worker** 
 ### Quizzes & Productivity
 - **Keyboard shortcuts:** Navigate hands-free with `1`–`4` or `A`–`D` (multiple choice), `T`/`F` (true or false), `Space` to flip and `1`/`←` or `2`/`→` (flashcards), `H` (hint), and `Enter` (continue).
 - **Read aloud:** Toggle browser speech synthesis (`en-NZ`) in the quiz header to hear prompts, column maths equations, and options.
-- **Skip & Flag controls:** Skip tough questions without losing a heart, or flag them for post-quiz review.
+- **Skip, Flag & Retry controls:** Skip tough questions without losing a heart, flag them for post-quiz review, and immediately retry missed or flagged questions from the Results page.
+- **Shuffle mode:** Toggle **Shuffle** in the My Sets toolbar to randomise question order and multiple-choice options when starting a quiz (saved across sessions).
 - **Printable study sets:** Clean print preview paired with a separate answer key page.
-- **My Sets library:** Search, filter by difficulty, sort, remix sets, export/import sets as JSON, and edit or delete questions in place.
+- **My Sets library:** Search, filter by difficulty, sort, view per-set mastery stats (best score and last practised date), remix sets, export individual sets / import JSON, and edit or delete questions in place.
 
 ### Progress, Resources & Shop
 - **Daily streaks & activity calendar:** Track consistency and unlock gemstone badges at daily milestones (`4`, `10`, `30`, `50`, `70`, `100` questions/day).
